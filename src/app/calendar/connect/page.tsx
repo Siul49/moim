@@ -16,6 +16,11 @@ import {
   ProviderGlyph,
   PurpleButton,
 } from "@/components/moim/reference-ui";
+import {
+  InAppBrowserBanner,
+  useInAppBrowserInfo,
+} from "@/components/moim/InAppBrowserBanner";
+import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
 import { createClient } from "@/lib/supabase/client";
 import type { TimeSlot } from "@/types/schedule";
 
@@ -33,6 +38,8 @@ export default function CalendarConnectPage() {
   const [icloudConnectedId, setIcloudConnectedId] = useState("");
   const [everytimeConnected, setEverytimeConnected] = useState(false);
   const [everytimeConnectedUrl, setEverytimeConnectedUrl] = useState("");
+  const [highlightInApp, setHighlightInApp] = useState(false);
+  const inAppBrowser = useInAppBrowserInfo();
 
   async function loadStatus() {
     try {
@@ -277,6 +284,12 @@ export default function CalendarConnectPage() {
           </div>
         </div>
 
+        <InAppBrowserBanner
+          featureLabel="Google 캘린더 연동"
+          highlighted={highlightInApp}
+          className="mt-8"
+        />
+
         <div className="mt-8 overflow-hidden rounded-[2rem] border border-brand-border-muted bg-white shadow-premium hover:shadow-premium-lg transition-all duration-300">
           <IntegrationRow
             glyph={<ProviderGlyph type="google" />}
@@ -298,6 +311,19 @@ export default function CalendarConnectPage() {
                       : "연동 해제"}
                   </PurpleButton>
                 </div>
+              ) : shouldWarnOAuthInApp("google", inAppBrowser) ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightInApp(true);
+                    setMessage(
+                      `${inAppBrowser.appLabel ?? "인앱 브라우저"}에서는 Google 캘린더 연동이 차단됩니다. 위 안내에서 기본 브라우저로 열어 주세요.`,
+                    );
+                  }}
+                  className="inline-flex h-11 items-center justify-center rounded-xl bg-amber-500 px-5 text-sm font-bold text-white hover:bg-amber-600 transition-all shadow-sm"
+                >
+                  기본 브라우저에서 연동
+                </button>
               ) : (
                 <a
                   href="/api/google/auth"

@@ -11,6 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import {
+  InAppBrowserBanner,
+  useInAppBrowserInfo,
+} from "@/components/moim/InAppBrowserBanner";
+import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
 
 /**
  * Supabase의 PostgrestError는 Error 인스턴스가 아니라 { message, ... } 객체라
@@ -53,6 +58,8 @@ export default function DashboardSettingsPage() {
   const [appPasswordInput, setAppPasswordInput] = useState("");
   const [icloudError, setIcloudError] = useState("");
   const [icloudConnecting, setIcloudConnecting] = useState(false);
+  const [highlightInApp, setHighlightInApp] = useState(false);
+  const inAppBrowser = useInAppBrowserInfo();
 
   const supabase = useMemo(() => createClient(), []);
 
@@ -378,6 +385,11 @@ export default function DashboardSettingsPage() {
             캘린더 연동 관리
           </h2>
 
+          <InAppBrowserBanner
+            featureLabel="Google 캘린더 연동"
+            highlighted={highlightInApp}
+          />
+
           <div className="divide-y divide-brand-border-muted">
             {/* Google Calendar */}
             <div className="flex items-center justify-between py-3 flex-wrap gap-2">
@@ -412,6 +424,14 @@ export default function DashboardSettingsPage() {
                       해제하기
                     </button>
                   </>
+                ) : shouldWarnOAuthInApp("google", inAppBrowser) ? (
+                  <button
+                    type="button"
+                    onClick={() => setHighlightInApp(true)}
+                    className="inline-flex h-8 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-[10px] font-bold text-amber-900 hover:bg-amber-100 transition-all cursor-pointer"
+                  >
+                    외부 브라우저 필요
+                  </button>
                 ) : (
                   <a
                     href="/api/google/auth"

@@ -4,6 +4,11 @@ import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { AuthProviderGlyph } from "@/components/moim/auth-social";
+import {
+  InAppBrowserBanner,
+  useInAppBrowserInfo,
+} from "@/components/moim/InAppBrowserBanner";
+import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
 import { TermsModal, TermsKey } from "@/components/moim/TermsModal";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +34,7 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [activeTermsKey, setActiveTermsKey] = useState<TermsKey | null>(null);
+  const [highlightInApp, setHighlightInApp] = useState(false);
   const [touched, setTouched] = useState({
     email: false,
     phoneNumber: false,
@@ -156,9 +162,18 @@ export default function SignupPage() {
           </div>
         ) : (
           <>
+            <InAppBrowserBanner
+              featureLabel="Google 간편 가입"
+              highlighted={highlightInApp}
+              className="mb-6"
+            />
             <div className="grid gap-4">
               <SocialButton type="kakao" label="카카오로 시작하기" />
-              <SocialButton type="google" label="구글로 시작하기" />
+              <SocialButton
+                type="google"
+                label="구글로 시작하기"
+                onBlockedInApp={() => setHighlightInApp(true)}
+              />
               <SocialButton type="naver" label="네이버로 시작하기" />
               <SocialButton type="apple" label="iCloud로 시작하기" dark />
             </div>
@@ -317,12 +332,21 @@ function SocialButton({
   type,
   label,
   dark = false,
+  onBlockedInApp,
 }: {
   type: "kakao" | "google" | "naver" | "apple";
   label: string;
   dark?: boolean;
+  onBlockedInApp?: () => void;
 }) {
+  const inAppBrowser = useInAppBrowserInfo();
+
   const handleOAuthLogin = async (provider: "google" | "kakao" | "apple") => {
+    if (shouldWarnOAuthInApp(provider, inAppBrowser)) {
+      onBlockedInApp?.();
+      return;
+    }
+
     const supabase = createClient();
     const next = "/dashboard";
     try {

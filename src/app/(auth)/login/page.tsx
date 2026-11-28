@@ -4,6 +4,11 @@ import { FormEvent, useState, useEffect } from "react";
 import Link from "next/link";
 import { Eye, EyeOff } from "lucide-react";
 import { AuthProviderGlyph } from "@/components/moim/auth-social";
+import {
+  InAppBrowserBanner,
+  useInAppBrowserInfo,
+} from "@/components/moim/InAppBrowserBanner";
+import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -15,6 +20,8 @@ export default function LoginPage() {
   const [message, setMessage] = useState("");
   const [mounted, setMounted] = useState(false);
   const [lastProvider, setLastProvider] = useState<string | null>(null);
+  const [highlightInApp, setHighlightInApp] = useState(false);
+  const inAppBrowser = useInAppBrowserInfo();
 
   useEffect(() => {
     setMounted(true);
@@ -59,6 +66,14 @@ export default function LoginPage() {
   }
 
   const handleOAuthLogin = async (provider: "google" | "kakao" | "apple") => {
+    if (shouldWarnOAuthInApp(provider, inAppBrowser)) {
+      setHighlightInApp(true);
+      setMessage(
+        `${inAppBrowser.appLabel ?? "인앱 브라우저"}에서는 Google 로그인이 차단됩니다. 위 안내에서 기본 브라우저로 열어 주세요.`,
+      );
+      return;
+    }
+
     const supabase = createClient();
     const next = "/dashboard";
     try {
@@ -88,6 +103,12 @@ export default function LoginPage() {
             모임을 더 가깝게, 일상을 더 특별하게
           </p>
         </div>
+
+        <InAppBrowserBanner
+          featureLabel="Google 로그인"
+          highlighted={highlightInApp}
+          className="mb-6"
+        />
 
         <form onSubmit={(e) => e.preventDefault()} className="grid gap-3.5">
           <label htmlFor="loginId" className="grid gap-1.5 text-base font-bold">
