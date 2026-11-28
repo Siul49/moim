@@ -7,15 +7,16 @@
 
 ## 기술 스택 요약
 
-| 영역        | 기술                                    | 버전 |
-| ----------- | --------------------------------------- | ---- |
-| 프레임워크  | Next.js (App Router)                    | 14   |
-| 언어        | TypeScript                              | 5.x  |
-| 스타일링    | Tailwind CSS + shadcn/ui                | v3   |
-| 단위 테스트 | Vitest + React Testing Library          | -    |
-| E2E 테스트  | Playwright                              | -    |
-| 백엔드      | Supabase (PostgreSQL + Auth + Realtime) | -    |
-| 배포        | Vercel                                  | -    |
+| 영역        | 기술                                    | 버전   |
+| ----------- | --------------------------------------- | ------ |
+| 프레임워크  | Next.js (App Router)                    | 15.5.x |
+| 언어        | TypeScript                              | 5.x    |
+| 스타일링    | Tailwind CSS + shadcn/ui                | v3     |
+| ORM / DB    | Prisma 6 + Supabase (PostgreSQL + Auth) | 6.19.x |
+| AI          | Gemini REST API (`gemini-2.5-flash`)    | v1beta |
+| 단위 테스트 | Vitest + React Testing Library          | 4.x    |
+| E2E 테스트  | Playwright                              | 1.59.x |
+| 배포        | Vercel                                  | -      |
 
 ---
 
@@ -24,51 +25,60 @@
 ```
 MOIM/
 ├── 📁 src/                        # 소스 코드 루트
-│   ├── 📁 app/                    # Next.js App Router — 페이지 라우팅
-│   │   ├── 📁 (auth)/             # 인증 관련 페이지 그룹
-│   │   │   ├── layout.tsx         # 인증 전용 레이아웃 (GNB 없음)
-│   │   │   └── 📁 login/          # /login → 소셜 로그인 페이지
+│   ├── 📁 app/                    # Next.js App Router — 페이지 & API 라우팅
+│   │   ├── 📁 (auth)/             # 인증 관련 페이지 (login, signup, forgot-password 등)
+│   │   ├── 📁 api/                # Route Handlers
+│   │   │   ├── auth/              # Supabase Auth 콜백·프로필·세션
+│   │   │   ├── calendar/          # 통합 캘린더 상태·일정 조회
+│   │   │   ├── everytime/         # 에브리타임 시간표 변환
+│   │   │   ├── google/            # Google Calendar OAuth·일정 조회/생성
+│   │   │   ├── icloud/            # iCloud CalDAV 연결·일정 조회/생성
+│   │   │   ├── naver/             # Naver Calendar OAuth·일정 조회/생성
+│   │   │   └── schedules/         # 모임 생성·조회·가용시간·Gemini AI 해설
+│   │   ├── 📁 calendar/connect/   # 캘린더 연동 설정 페이지
+│   │   ├── 📁 dashboard/          # 로그인 사용자 대시보드·모임 목록·설정
 │   │   ├── 📁 schedule/           # 스케줄링 핵심 도메인
 │   │   │   ├── 📁 create/         # /schedule/create → 호스트가 일정 생성
-│   │   │   └── 📁 [id]/           # /schedule/:id → 참여자가 링크로 진입
-│   │   ├── layout.tsx             # 루트 레이아웃
+│   │   │   └── 📁 [id]/           # /schedule/:id → 참여자 입력·히트맵·결과
+│   │   ├── layout.tsx             # 루트 레이아웃 (Pretendard 폰트)
 │   │   ├── page.tsx               # / → 랜딩 페이지
 │   │   └── globals.css            # 전역 CSS + 디자인 토큰
 │   │
 │   ├── 📁 components/             # 재사용 가능한 UI 컴포넌트
-│   │   └── 📁 ui/                 # shadcn/ui 원시 컴포넌트 (Button 등)
+│   │   ├── 📁 ui/                 # shadcn/ui 원시 컴포넌트
+│   │   └── 📁 moim/               # 도메인 공용 컴포넌트 (소셜 인증, 약관 모달 등)
 │   │
-│   ├── 📁 lib/                    # 비즈니스 로직 & 유틸리티
-│   │   ├── 📁 scheduling/         # ⭐ 핵심 알고리즘 (순수 함수)
+│   ├── 📁 features/               # Zod 스키마 및 도메인 검증 로직
+│   │   ├── auth/                  # 로그인·회원가입·프로필 스키마
+│   │   └── schedules/             # 모임 생성 스키마
+│   │
+│   ├── 📁 lib/                    # 비즈니스 로직 & 외부 연동
+│   │   ├── 📁 scheduling/         # ⭐ 핵심 알고리즘 (순수 함수 + __tests__)
 │   │   │   ├── availability.ts    # 가용시간 교집합 연산
+│   │   │   ├── calendar-busy.ts   # 외부 캘린더 일정 → 바쁨 블록 변환
+│   │   │   ├── free-slots.ts      # 빈 시간 슬롯 계산
 │   │   │   ├── ics-parser.ts      # .ics 파일 파싱
-│   │   │   ├── time-slot.ts       # 시간 슬롯 유틸 (정렬, 병합)
-│   │   │   └── 📁 __tests__/      # 단위 테스트 (코로케이션)
-│   │   ├── 📁 supabase/           # Supabase DB 클라이언트
-│   │   │   ├── client.ts          # 브라우저용 클라이언트
-│   │   │   └── server.ts          # 서버 사이드 클라이언트
-│   │   ├── 📁 schedules/          # 일정 링크/참여 데이터 저장소
-│   │   └── utils.ts               # 공용 유틸리티
+│   │   │   └── time-slot.ts       # 시간 슬롯 유틸 (정렬, 병합)
+│   │   ├── 📁 schedules/          # Prisma 기반 일정 저장소·호스트 쿠키
+│   │   ├── 📁 gemini/             # Gemini AI 추천 일정 한 줄 해설
+│   │   ├── 📁 calendar/           # 캘린더 통합 어댑터 (Google/iCloud/Manual/Photo)
+│   │   ├── 📁 google/             # Google Calendar API 클라이언트
+│   │   ├── 📁 caldav/             # iCloud CalDAV 클라이언트
+│   │   ├── 📁 naver/              # Naver Calendar API 클라이언트
+│   │   ├── 📁 everytime/          # 에브리타임 URL 스크래퍼·ICS 변환
+│   │   ├── 📁 ics/                # .ics 빌더·파서
+│   │   ├── 📁 supabase/           # Supabase 브라우저·서버·어드민 클라이언트
+│   │   └── prisma.ts, crypto.ts, api-handler.ts, errors.ts, utils.ts
 │   │
-│   ├── 📁 types/                  # TypeScript 타입 정의
-│   │   ├── schedule.ts            # 스케줄링 도메인 타입
-│   │   └── user.ts                # 사용자/인증 타입
-│   │
+│   ├── 📁 types/                  # TypeScript 도메인 타입 정의
 │   └── test-setup.ts              # Vitest 전역 설정
 │
+├── 📁 prisma/                     # Prisma PostgreSQL 스키마 (public, auth)
 ├── 📁 e2e/                        # Playwright E2E 테스트
-│   ├── host-flow.spec.ts          # 호스트 플로우 시나리오
-│   └── participant-flow.spec.ts   # 참여자 플로우 시나리오
-│
-├── 📁 .github/                    # GitHub 자동화
-│   └── 📁 workflows/              # CI/CD 파이프라인
-│
-├── scripts/                       # 로컬 DB schema 보장 등 개발 스크립트
-├── vitest.config.ts               # Vitest 설정
-├── playwright.config.ts           # Playwright 설정
-├── tailwind.config.ts             # Tailwind CSS 설정
-├── tsconfig.json                  # TypeScript 설정
-└── package.json                   # 의존성 & 스크립트
+├── 📁 docs/                       # PRD, User Flow, 사업계획서, 화면 시안
+├── 📁 .agents/docs/               # AI 에이전트 컨텍스트 문서
+├── 📁 .github/workflows/          # CI/CD (PostgreSQL 16 + lint/test/build/E2E)
+└── scripts/                       # DB/실행 보조 스크립트
 ```
 
 ---
