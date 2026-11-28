@@ -1,7 +1,8 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState, useRef } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useGridDragSelection } from "@/hooks/useGridDragSelection";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import {
@@ -126,105 +127,34 @@ export function ScheduleRoomClient({
   const [calendarConnected, setCalendarConnected] = useState(false);
   const [calendarApplied, setCalendarApplied] = useState(false);
 
-  // 드래그 상태 관리
-  const [dragAction, setDragAction] = useState<"select" | "deselect" | null>(
-    null,
+  const candidateDays = useMemo(
+    () => schedule?.candidateDays ?? [],
+    [schedule],
   );
-
-  const gridRef = useRef<HTMLDivElement>(null);
-  const isDraggingRef = useRef(false);
-
-  const handleMouseDown = (key: string) => {
-    isDraggingRef.current = true;
-    const shouldSelect = !selected.includes(key);
-    setDragAction(shouldSelect ? "select" : "deselect");
-    setSelected((prev) =>
-      shouldSelect ? [...prev, key] : prev.filter((k) => k !== key),
+  const candidateHours = useMemo(() => {
+    if (!schedule) return [];
+    return Array.from(
+      { length: schedule.candidateEndHour - schedule.candidateStartHour },
+      (_, i) => schedule.candidateStartHour + i,
     );
-  };
+  }, [schedule]);
 
-  const handleMouseEnter = (key: string) => {
-    if (!isDraggingRef.current || !dragAction) return;
-    setSelected((prev) => {
-      if (dragAction === "select") {
-        return prev.includes(key) ? prev : [...prev, key];
-      } else {
-        return prev.filter((k) => k !== key);
-      }
-    });
-  };
+  const gridDrag = useGridDragSelection({
+    days: candidateDays,
+    hours: candidateHours,
+    selected,
+    onChange: setSelected,
+  });
 
-  const handleMouseUp = () => {
-    isDraggingRef.current = false;
-    setDragAction(null);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent, key: string) => {
-    isDraggingRef.current = true;
-    const shouldSelect = !selected.includes(key);
-    setDragAction(shouldSelect ? "select" : "deselect");
-    setSelected((prev) =>
-      shouldSelect ? [...prev, key] : prev.filter((k) => k !== key),
-    );
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDraggingRef.current || !dragAction) return;
-    const touch = e.touches[0];
-    if (!touch) return;
-    const element = document.elementFromPoint(touch.clientX, touch.clientY);
-    if (element) {
-      const key = element.getAttribute("data-slot-key");
-      if (key) {
-        setSelected((prev) => {
-          if (dragAction === "select") {
-            return prev.includes(key) ? prev : [...prev, key];
-          } else {
-            return prev.filter((k) => k !== key);
-          }
-        });
+  const handleSelectAllCandidateSlots = () => {
+    const allKeys: string[] = [];
+    for (const day of candidateDays) {
+      for (const hour of candidateHours) {
+        allKeys.push(`${day}-${hour}`);
       }
     }
+    setSelected(allKeys);
   };
-
-  const handleTouchEnd = () => {
-    isDraggingRef.current = false;
-    setDragAction(null);
-  };
-
-  // 터치 드래그 중 스크롤 방지용 native event listener 바인딩
-  useEffect(() => {
-    const gridEl = gridRef.current;
-    if (!gridEl) return;
-
-    const preventDefaultTouch = (e: TouchEvent) => {
-      if (isDraggingRef.current) {
-        if (e.cancelable) {
-          e.preventDefault();
-        }
-      }
-    };
-
-    gridEl.addEventListener("touchmove", preventDefaultTouch, {
-      passive: false,
-    });
-    return () => {
-      gridEl.removeEventListener("touchmove", preventDefaultTouch);
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleGlobalUp = () => {
-      isDraggingRef.current = false;
-      setDragAction(null);
-    };
-    window.addEventListener("mouseup", handleGlobalUp);
-    window.addEventListener("touchend", handleGlobalUp);
-    return () => {
-      window.removeEventListener("mouseup", handleGlobalUp);
-      window.removeEventListener("touchend", handleGlobalUp);
-    };
-  }, []);
 
   useEffect(() => {
     const supabase = createClient();
@@ -740,67 +670,110 @@ export function ScheduleRoomClient({
               </label>
 
               <fieldset className="grid gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                  <legend className="text-lg font-extrabold text-brand-text-primary">
-                    가능 시간 선택
-                  </legend>
-                  <span className="text-xs text-brand-purple-light font-semibold">
-                    드래그하여 여러 칸을 한번에 선택할 수 있습니다.
-                  </span>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <legend className="text-lg font-extrabold text-brand-text-primary">
+                      가능 시간 선택
+                    </legend>
+                    <span
+                      aria-live="polite"
+                      className={cn(
+                        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors",
+                        gridDrag.dragSummary
+                          ? gridDrag.dragMode === "deselect"
+                            ? "bg-rose-50 text-rose-700 border border-rose-200"
+                            : "bg-brand-purple text-white shadow-sm"
+                          : "bg-brand-bg-muted text-brand-purple border border-brand-border-muted",
+                      )}
+                    >
+                      {gridDrag.dragSummary ?? `${selected.length}시간 선택됨`}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleSelectAllCandidateSlots}
+                      className="rounded-lg border border-brand-border-muted bg-white px-2.5 py-1 text-xs font-bold text-brand-text-secondary hover:bg-brand-bg-light transition-colors active:scale-95"
+                    >
+                      전체 선택
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelected([])}
+                      disabled={selected.length === 0}
+                      className="rounded-lg border border-brand-border-muted bg-white px-2.5 py-1 text-xs font-bold text-brand-purple hover:bg-brand-bg-light disabled:opacity-40 transition-colors active:scale-95"
+                    >
+                      초기화
+                    </button>
+                  </div>
                 </div>
-                <div className="overflow-x-auto scroller-style rounded-2xl border border-brand-border-muted bg-brand-bg-light p-4 shadow-inner">
+                <p className="text-xs text-brand-text-muted font-medium">
+                  칸을 누른 채 위아래·대각선으로 드래그해 한 번에 선택하거나
+                  해제할 수 있어요. 화면 이동은 왼쪽 시간 열이나 요일 영역을
+                  스크롤하세요.
+                </p>
+                <div className="overflow-x-auto scroller-style rounded-2xl border border-brand-border-muted bg-brand-bg-light p-3 sm:p-4 shadow-inner">
                   <div
-                    ref={gridRef}
+                    role="grid"
+                    aria-label="가능 시간 선택 그리드"
                     className="grid gap-1 select-none"
                     style={{
-                      gridTemplateColumns: `60px repeat(${schedule.candidateDays.length}, minmax(0, 1fr))`,
-                      minWidth: `${Math.max(440, schedule.candidateDays.length * 90)}px`,
+                      gridTemplateColumns: `56px repeat(${candidateDays.length}, minmax(0, 1fr))`,
+                      minWidth: `${Math.max(360, 56 + candidateDays.length * 76)}px`,
                     }}
-                    onMouseLeave={handleMouseUp}
                   >
-                    {/* 헤더 행: 요일 표시 */}
-                    <div />
-                    {schedule.candidateDays.map((day) => (
+                    {/* 헤더 행: 요일 표시 (모바일 스크롤 손잡이) */}
+                    <div className="sticky left-0 z-20 bg-brand-bg-light touch-pan-x touch-pan-y" />
+                    {candidateDays.map((day) => (
                       <div
                         key={day}
-                        className="flex h-8 items-center justify-center pb-2 text-center text-sm font-bold text-brand-purple"
+                        className="flex h-8 items-center justify-center pb-1 text-center text-xs sm:text-sm font-bold text-brand-purple touch-pan-x touch-pan-y"
                       >
                         {formatDayWithDate(day)}
                       </div>
                     ))}
 
                     {/* 시간 행들 */}
-                    {Array.from(
-                      {
-                        length:
-                          schedule.candidateEndHour -
-                          schedule.candidateStartHour,
-                      },
-                      (_, i) => schedule.candidateStartHour + i,
-                    ).map((hour) => (
+                    {candidateHours.map((hour) => (
                       <div key={hour} className="contents">
-                        {/* 첫 번째 열: 시간 표시 */}
-                        <div className="flex items-center justify-end pr-2 text-xs font-semibold text-brand-text-light h-10">
+                        {/* 첫 번째 열: sticky 시간 표시 (가로 스크롤 시 고정 + 스크롤 손잡이) */}
+                        <div className="sticky left-0 z-10 flex items-center justify-end pr-2 text-[11px] sm:text-xs font-semibold text-brand-text-light h-11 sm:h-10 bg-brand-bg-light touch-pan-x touch-pan-y">
                           {formatHour(hour)}
                         </div>
                         {/* 각 요일별 셀 */}
-                        {schedule.candidateDays.map((day) => {
+                        {candidateDays.map((day) => {
                           const key = `${day}-${hour}`;
                           const isSelected = selected.includes(key);
+                          const isInDragRange =
+                            gridDrag.activeRangeKeys.has(key);
                           return (
                             <div
                               key={key}
                               data-slot-key={key}
-                              onMouseDown={() => handleMouseDown(key)}
-                              onMouseEnter={() => handleMouseEnter(key)}
-                              onTouchStart={(e) => handleTouchStart(e, key)}
-                              onTouchMove={handleTouchMove}
-                              onTouchEnd={handleTouchEnd}
+                              role="gridcell"
+                              tabIndex={0}
+                              aria-selected={isSelected}
+                              aria-label={`${DAY_LABELS[day]} ${formatHour(hour)} ${isSelected ? "선택됨" : "선택 안 됨"}`}
+                              onPointerDown={(e) =>
+                                gridDrag.handleCellPointerDown(e, key)
+                              }
+                              onPointerMove={(e) =>
+                                gridDrag.handleCellPointerMove(e, key)
+                              }
+                              onPointerUp={gridDrag.handleCellPointerUp}
+                              onPointerCancel={gridDrag.handleCellPointerCancel}
+                              onKeyDown={(e) =>
+                                gridDrag.handleCellKeyDown(e, key)
+                              }
                               className={cn(
-                                "h-10 rounded border transition-all cursor-pointer touch-none",
+                                "h-11 sm:h-10 rounded-md border transition-colors cursor-pointer touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple",
                                 isSelected
-                                  ? "bg-gradient-to-r from-brand-purple-light to-brand-purple border-brand-purple shadow-[inset_0_1px_3px_rgba(0,0,0,0.15)] scale-[0.98]"
+                                  ? "bg-gradient-to-r from-brand-purple-light to-brand-purple border-brand-purple shadow-[inset_0_1px_3px_rgba(0,0,0,0.15)]"
                                   : "bg-white border-brand-border-gray hover:bg-brand-bg-light",
+                                isInDragRange &&
+                                  (gridDrag.dragMode === "deselect"
+                                    ? "ring-2 ring-rose-400/70 ring-inset"
+                                    : "ring-2 ring-brand-purple-dark/60 ring-inset"),
                               )}
                             />
                           );
