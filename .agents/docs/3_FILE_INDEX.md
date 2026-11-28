@@ -1,58 +1,41 @@
 # 3. File Index Map
-**현재 디렉터리 위치**: `C:\Users\kksu1\Dev\MOIM`
+
+**마지막 동기화**: 2026-11-28 (PR `#124` 기준)
 
 ### 설정 파일 (루트)
 | 파일 | 역할 |
-|------|------|
-| `package.json` | 의존성 & 스크립트 (dev, build, test, lint) |
-| `tsconfig.json` | TypeScript 컴파일러 설정, `@/` 경로 별칭 |
+|---|---|
+| `package.json` | 의존성 및 스크립트 (`dev`, `build`, `lint`, `test`, `test:e2e`) |
+| `prisma/schema.prisma` | PostgreSQL 멀티 스키마(`public`, `auth`) Prisma 모델 정의 |
+| `tsconfig.json` | TypeScript 설정 (`@/` 경로 별칭) |
 | `tailwind.config.ts` | Tailwind v3 + shadcn HSL 디자인 토큰 |
-| `vitest.config.ts` | 단위 테스트 러너 설정 (jsdom, 경로 별칭) |
-| `playwright.config.ts` | E2E 테스트 설정 (Chromium, localhost:3000) |
-| `.eslintrc.json` | ESLint 규칙 (underscore prefix 허용) |
-| `commitlint.config.js` | 커밋 메시지 검증 규칙 |
-| `components.json` | shadcn/ui CLI 설정 |
+| `vitest.config.ts` | 단위/통합 테스트 설정 (jsdom) |
+| `playwright.config.ts` | E2E 테스트 설정 (Chromium) |
+| `.eslintrc.json` / `commitlint.config.js` | 린트 및 커밋 컨벤션 강제 |
 
-### 소스 코드 (`src/`)
+### 핵심 소스 코드 (`src/`)
 | 경로 | 역할 |
-|------|------|
-| `src/app/layout.tsx` | 루트 레이아웃 (Geist 폰트, 메타데이터) |
+|---|---|
 | `src/app/page.tsx` | `/` 랜딩 페이지 |
-| `src/app/globals.css` | 전역 CSS + 디자인 토큰 (HSL 변수) |
-| `src/app/(auth)/layout.tsx` | 인증 전용 레이아웃 (GNB 없음) |
-| `src/app/(auth)/login/page.tsx` | `/login` 소셜 로그인 페이지 |
-| `src/app/schedule/create/page.tsx` | `/schedule/create` 일정 생성 |
-| `src/app/schedule/[id]/page.tsx` | `/schedule/:id` 참여자 진입 |
-| `src/components/ui/` | shadcn 원시 컴포넌트 |
-| `src/components/schedule/TimeGrid.tsx` | When2meet 시간 그리드 (스켈레톤) |
-| `src/components/schedule/ParticipantList.tsx` | 참여자 현황 (스켈레톤) |
-| `src/components/schedule/AvailabilityResult.tsx` | 가용시간 결과 (스켈레톤) |
-| `src/lib/scheduling/availability.ts` | ⭐ 가용시간 교집합 알고리즘 (구현 완료) |
-| `src/lib/scheduling/ics-parser.ts` | .ics 파일 파서 (스켈레톤) |
-| `src/lib/scheduling/time-slot.ts` | 시간 슬롯 유틸 (스켈레톤) |
-| `src/lib/scheduling/__tests__/` | 단위 테스트 (availability 6개 통과) |
-| `src/lib/supabase/client.ts` | Supabase 브라우저 클라이언트 (스켈레톤) |
-| `src/lib/supabase/server.ts` | Supabase 서버 클라이언트 (스켈레톤) |
-| `src/lib/utils.ts` | 공용 유틸리티 (cn 함수) |
-| `src/types/schedule.ts` | 스케줄링 타입 (TimeSlot, ScheduleSession 등) |
-| `src/types/user.ts` | 사용자/인증 타입 |
-| `src/test-setup.ts` | Vitest 전역 설정 (jest-dom) |
+| `src/app/(auth)/*` | 로그인, 회원가입, 추가정보, 비밀번호 재설정 |
+| `src/app/schedule/create/` | 호스트 모임 생성 페이지 및 `CreateScheduleClient` |
+| `src/app/schedule/[id]/` | 참여자 입력·히트맵·결과 페이지 및 `ScheduleRoomClient` |
+| `src/app/dashboard/*` | 로그인 사용자 대시보드, 내 모임 관리, 설정 |
+| `src/app/calendar/connect/` | 외부 캘린더 연동 관리 페이지 |
+| `src/app/api/schedules/*` | 모임 CRUD, 가용시간 제출, Gemini AI 해설 API |
+| `src/app/api/{google,icloud,naver,everytime,calendar}/*` | 외부 캘린더·시간표 연동 API |
+| `src/features/{auth,schedules}/*` | Zod 입력 검증 스키마 |
+| `src/lib/scheduling/*` | 가용시간 교집합, 바쁨 블록 변환, 빈 시간 계산, `.ics` 파싱 |
+| `src/lib/schedules/*` | Prisma 일정 저장소(`store.ts`) 및 호스트 쿠키 |
+| `src/lib/gemini/insight.ts` | Gemini 2.5 Flash 추천 일정 한 줄 해설 생성기 |
+| `src/lib/{calendar,google,caldav,naver,everytime,ics}/*` | 외부 연동 어댑터 및 클라이언트 |
+| `src/lib/supabase/*` | Supabase SSR/브라우저/어드민 클라이언트 |
+| `src/types/*` | 도메인 TypeScript 인터페이스 |
 
-### E2E 테스트 (`e2e/`)
-| 파일 | 역할 |
-|------|------|
-| `e2e/host-flow.spec.ts` | 호스트 플로우 시나리오 (스켈레톤) |
-| `e2e/participant-flow.spec.ts` | 참여자 플로우 시나리오 (스켈레톤) |
-
-### CI/CD (`.github/`)
-| 파일 | 역할 |
-|------|------|
-| `.github/workflows/pr-compliance.yml` | PR 템플릿 검사 + 코드 품질 검증 (lint→test→build) |
-| `.github/workflows/issue-compliance.yml` | 이슈 템플릿 준수 검사 |
-
-### 문서
-| 파일 | 역할 |
-|------|------|
-| `ARCHITECTURE.md` | 프로젝트 구조 가이드 (팀원 공유용) |
-| `convention.md` | 협업 컨벤션 가이드 (커밋, 브랜치, PR, 이슈) |
-| `PRD.md` / `PRD.pdf` | 프로젝트 기획 및 요구사항 정의서 |
+### CI/CD 및 문서
+| 경로 | 역할 |
+|---|---|
+| `.github/workflows/ci.yml` | PostgreSQL 16 + `lint → test → build → Chromium E2E` |
+| `.github/workflows/{issue,pr}-compliance.yml` | 이슈·PR 템플릿 자동 검증 |
+| `README.md`, `ARCHITECTURE.md`, `convention.md` | 프로젝트 가이드 및 협업 규격 |
+| `docs/v1/*`, `docs/MOIM_role_screen/*` | PRD, User Flow, 20장 화면 시안 |
