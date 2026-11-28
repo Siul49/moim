@@ -32,6 +32,7 @@ import type { DayCode } from "@/types/schedule";
 import { TIME_OPTIONS } from "@/lib/scheduling/time-slot";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
 import type { CalendarEvent } from "@/types/calendar-event";
+import { useGridDragSelection } from "@/hooks/useGridDragSelection";
 
 const DAY_OPTIONS: { value: DayCode; label: string }[] = [
   { value: "MON", label: "월요일" },
@@ -55,6 +56,7 @@ const DAY_SHORT_LABELS: Record<DayCode, string> = {
 
 // 8:00 to 22:00 (14 hours range)
 const HOURS = Array.from({ length: 14 }, (_, index) => index + 8);
+const ALL_DAY_CODES: DayCode[] = DAY_OPTIONS.map((d) => d.value);
 
 /** 오늘 0시(로컬) */
 function startOfToday(): Date {
@@ -94,9 +96,6 @@ export function CreateScheduleClient() {
     }
     return slots;
   });
-  const [dragAction, setDragAction] = useState<"select" | "deselect" | null>(
-    null,
-  );
   const [links, setLinks] = useState<{
     participant: string;
     host: string;
@@ -105,9 +104,6 @@ export function CreateScheduleClient() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { copied: participantCopied, copy: copyParticipant } =
     useCopyFeedback();
-
-  const gridRef = useRef<HTMLDivElement>(null);
-  const isDraggingRef = useRef(false);
 
   // Compute bounding parameters from selectedSlots under-the-hood
   const candidateDays = useMemo(() => {
@@ -206,102 +202,18 @@ export function CreateScheduleClient() {
     }
   }, [blockBusyTimes, busySlots]);
 
-  // Mouse drag handlers
-  const handleMouseDown = (key: string) => {
-    if (blockBusyTimes && busySlots.includes(key)) return;
-    isDraggingRef.current = true;
-    const shouldSelect = !selectedSlots.includes(key);
-    setDragAction(shouldSelect ? "select" : "deselect");
-    setSelectedSlots((prev) =>
-      shouldSelect ? [...prev, key] : prev.filter((k) => k !== key),
-    );
-  };
+  const disabledSlotSet = useMemo(
+    () => (blockBusyTimes ? new Set(busySlots) : new Set<string>()),
+    [blockBusyTimes, busySlots],
+  );
 
-  const handleMouseEnter = (key: string) => {
-    if (blockBusyTimes && busySlots.includes(key)) return;
-    if (!isDraggingRef.current || !dragAction) return;
-    setSelectedSlots((prev) => {
-      if (dragAction === "select") {
-        return prev.includes(key) ? prev : [...prev, key];
-      } else {
-        return prev.filter((k) => k !== key);
-      }
-    });
-  };
-
-  const handleMouseUp = () => {
-    isDraggingRef.current = false;
-    setDragAction(null);
-  };
-
-  // Touch drag handlers for mobile
-  const handleTouchStart = (e: React.TouchEvent, key: string) => {
-    if (blockBusyTimes && busySlots.includes(key)) return;
-    isDraggingRef.current = true;
-    const shouldSelect = !selectedSlots.includes(key);
-    setDragAction(shouldSelect ? "select" : "deselect");
-    setSelectedSlots((prev) =>
-      shouldSelect ? [...prev, key] : prev.filter((k) => k !== key),
-    );
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDraggingRef.current || !dragAction) return;
-    const touch = e.touches[0];
-    if (!touch) return;
-    const element = document.elementFromPoint(touch.clientX, touch.clientY);
-    if (element) {
-      const key = element.getAttribute("data-slot-key");
-      if (key && !(blockBusyTimes && busySlots.includes(key))) {
-        setSelectedSlots((prev) => {
-          if (dragAction === "select") {
-            return prev.includes(key) ? prev : [...prev, key];
-          } else {
-            return prev.filter((k) => k !== key);
-          }
-        });
-      }
-    }
-  };
-
-  const handleTouchEnd = () => {
-    isDraggingRef.current = false;
-    setDragAction(null);
-  };
-
-  // 터치 드래그 중 스크롤 방지용 native event listener 바인딩
-  useEffect(() => {
-    const gridEl = gridRef.current;
-    if (!gridEl) return;
-
-    const preventDefaultTouch = (e: TouchEvent) => {
-      if (isDraggingRef.current) {
-        if (e.cancelable) {
-          e.preventDefault();
-        }
-      }
-    };
-
-    gridEl.addEventListener("touchmove", preventDefaultTouch, {
-      passive: false,
-    });
-    return () => {
-      gridEl.removeEventListener("touchmove", preventDefaultTouch);
-    };
-  }, []);
-
-  useEffect(() => {
-    const handleGlobalUp = () => {
-      isDraggingRef.current = false;
-      setDragAction(null);
-    };
-    window.addEventListener("mouseup", handleGlobalUp);
-    window.addEventListener("touchend", handleGlobalUp);
-    return () => {
-      window.removeEventListener("mouseup", handleGlobalUp);
-      window.removeEventListener("touchend", handleGlobalUp);
-    };
-  }, []);
+  const gridDrag = useGridDragSelection({
+    days: ALL_DAY_CODES,
+    hours: HOURS,
+    selected: selectedSlots,
+    onChange: setSelectedSlots,
+    disabledKeys: disabledSlotSet,
+  });
 
   // Preset selectors
   const selectPreset = (preset: "weekday" | "weekend" | "all" | "clear") => {
@@ -737,20 +649,39 @@ export function CreateScheduleClient() {
               </div>
 
               {/* Interactive Grid */}
-              <div className="rounded-[1.5rem] border border-brand-border-muted p-5 bg-brand-bg-light/30">
+              <div className="rounded-[1.5rem] border border-brand-border-muted p-4 sm:p-5 bg-brand-bg-light/30">
+                <div className="mb-3 flex items-center justify-between gap-2 flex-wrap">
+                  <span className="text-xs font-medium text-brand-text-muted">
+                    드래그로 후보 시간 블록을 한 번에 선택·해제할 수 있어요.
+                  </span>
+                  <span
+                    aria-live="polite"
+                    className={cn(
+                      "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors",
+                      gridDrag.dragSummary
+                        ? gridDrag.dragMode === "deselect"
+                          ? "bg-rose-50 text-rose-700 border border-rose-200"
+                          : "bg-brand-purple text-white shadow-sm"
+                        : "bg-white text-brand-purple border border-brand-border-muted",
+                    )}
+                  >
+                    {gridDrag.dragSummary ?? `${selectedSlots.length}칸 선택됨`}
+                  </span>
+                </div>
                 <div className="overflow-x-auto scroller-style">
                   <div
-                    ref={gridRef}
-                    className="min-w-[320px] grid grid-cols-8 gap-1 text-[10px] font-bold text-center select-none"
+                    role="grid"
+                    aria-label="후보 시간 선택 그리드"
+                    className="min-w-[340px] grid grid-cols-8 gap-1 text-[10px] font-bold text-center select-none"
                   >
                     {/* Header col */}
-                    <div className="h-6 flex items-center justify-center text-brand-text-muted">
+                    <div className="sticky left-0 z-20 h-7 flex items-center justify-center bg-[#fcfaff] text-brand-text-muted touch-pan-x touch-pan-y">
                       시간
                     </div>
                     {DAY_OPTIONS.map((day) => (
                       <div
                         key={day.value}
-                        className="h-6 flex items-center justify-center text-brand-text-muted"
+                        className="h-7 flex items-center justify-center text-brand-text-muted touch-pan-x touch-pan-y"
                       >
                         {DAY_SHORT_LABELS[day.value]}
                       </div>
@@ -760,32 +691,50 @@ export function CreateScheduleClient() {
                     {HOURS.map((hour) => {
                       return (
                         <div key={hour} className="contents">
-                          <div className="h-8 flex items-center justify-center text-[10px] text-brand-text-light font-medium border-t border-brand-border-muted/30">
+                          <div className="sticky left-0 z-10 h-9 sm:h-8 flex items-center justify-center bg-[#fcfaff] text-[10px] text-brand-text-light font-medium border-t border-brand-border-muted/30 touch-pan-x touch-pan-y">
                             {hour}:00
                           </div>
                           {DAY_OPTIONS.map((day) => {
                             const key = `${day.value}-${hour}`;
                             const isSelected = selectedSlots.includes(key);
-                            const isBusy =
-                              blockBusyTimes && busySlots.includes(key);
+                            const isBusy = disabledSlotSet.has(key);
+                            const isInDragRange =
+                              gridDrag.activeRangeKeys.has(key);
 
                             return (
                               <div
                                 key={day.value}
                                 data-slot-key={key}
-                                onMouseDown={() => handleMouseDown(key)}
-                                onMouseEnter={() => handleMouseEnter(key)}
-                                onMouseUp={handleMouseUp}
-                                onTouchStart={(e) => handleTouchStart(e, key)}
-                                onTouchMove={handleTouchMove}
-                                onTouchEnd={handleTouchEnd}
+                                role="gridcell"
+                                tabIndex={isBusy ? -1 : 0}
+                                aria-selected={isSelected}
+                                aria-disabled={isBusy}
+                                aria-label={`${day.label} ${hour}:00 ${isBusy ? "개인 일정 있음" : isSelected ? "선택됨" : "선택 안 됨"}`}
+                                onPointerDown={(e) =>
+                                  gridDrag.handleCellPointerDown(e, key)
+                                }
+                                onPointerMove={(e) =>
+                                  gridDrag.handleCellPointerMove(e, key)
+                                }
+                                onPointerUp={gridDrag.handleCellPointerUp}
+                                onPointerCancel={
+                                  gridDrag.handleCellPointerCancel
+                                }
+                                onKeyDown={(e) =>
+                                  gridDrag.handleCellKeyDown(e, key)
+                                }
                                 className={cn(
-                                  "h-8 rounded transition-all border cursor-pointer touch-none select-none relative",
+                                  "h-9 sm:h-8 rounded transition-colors border cursor-pointer touch-none select-none relative focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple",
                                   isBusy
-                                    ? "bg-slate-100 border-slate-200 text-slate-400 pointer-events-none cursor-not-allowed flex items-center justify-center text-[8px] font-medium"
+                                    ? "bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed flex items-center justify-center text-[8px] font-medium"
                                     : isSelected
                                       ? "bg-brand-purple text-white border-brand-purple shadow-sm hover:bg-brand-purple-hover"
                                       : "bg-white border-brand-border-gray hover:bg-brand-bg-light",
+                                  isInDragRange &&
+                                    !isBusy &&
+                                    (gridDrag.dragMode === "deselect"
+                                      ? "ring-2 ring-rose-400/70 ring-inset"
+                                      : "ring-2 ring-brand-purple-dark/60 ring-inset"),
                                 )}
                                 title={
                                   isBusy

@@ -26,8 +26,9 @@
 | `src/app/api/og/*` | 카카오톡·SNS 공유용 동적 OG 이미지 (`default`, `schedule/[id]`) |
 | `src/app/api/{google,icloud,naver,everytime,calendar}/*` | 외부 캘린더·시간표 연동 API |
 | `src/features/{auth,schedules}/*` | Zod 입력 검증 스키마 |
+| `src/hooks/useGridDragSelection.ts` | 모바일·데스크톱 Pointer Events 직사각형 타임 그리드 드래그 공용 훅 |
 | `src/lib/og/*` | 동적 OG 메타데이터·캐시 키·Pretendard 폰트 로더·카드 템플릿 |
-| `src/lib/scheduling/*` | 가용시간 교집합, 바쁨 블록 변환, 빈 시간 계산, `.ics` 파싱 |
+| `src/lib/scheduling/*` | 가용시간 교집합, 바쁨 블록 변환, 빈 시간 계산, 직사각형 드래그(`grid-drag.ts`), `.ics` 파싱 |
 | `src/lib/schedules/*` | Prisma 일정 저장소(`store.ts`) 및 호스트 쿠키 |
 | `src/lib/gemini/insight.ts` | Gemini 2.5 Flash 추천 일정 한 줄 해설 생성기 |
 | `src/lib/{calendar,google,caldav,naver,everytime,ics}/*` | 외부 연동 어댑터 및 클라이언트 |
