@@ -3,6 +3,11 @@ import localFont from "next/font/local";
 import { JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
+import {
+  getAppBaseUrl,
+  OG_IMAGE_HEIGHT,
+  OG_IMAGE_WIDTH,
+} from "@/lib/og/schedule-og";
 
 const pretendard = localFont({
   src: [
@@ -45,10 +50,37 @@ const geistMono = JetBrains_Mono({
   variable: "--font-geist-mono",
 });
 
+const APP_BASE_URL = getAppBaseUrl();
+const DEFAULT_TITLE = "MOIM — AI 캘린더 비서";
+const DEFAULT_DESCRIPTION =
+  "캘린더와 에브리타임 연동 한 번으로 모두의 빈 시간을 자동으로 찾아주는 스마트 스케줄러";
+
 export const metadata: Metadata = {
-  title: "MOIM — AI 캘린더 비서",
-  description:
-    "캘린더와 에브리타임 연동 한 번으로 모두의 빈 시간을 자동으로 찾아주는 스마트 스케줄러",
+  metadataBase: new URL(APP_BASE_URL),
+  title: DEFAULT_TITLE,
+  description: DEFAULT_DESCRIPTION,
+  openGraph: {
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    url: APP_BASE_URL,
+    siteName: "MOIM",
+    locale: "ko_KR",
+    type: "website",
+    images: [
+      {
+        url: "/api/og/default",
+        width: OG_IMAGE_WIDTH,
+        height: OG_IMAGE_HEIGHT,
+        alt: "MOIM — AI 캘린더 비서",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: ["/api/og/default"],
+  },
 };
 
 export default function RootLayout({
