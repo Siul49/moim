@@ -22,13 +22,15 @@
 | `src/app/schedule/[id]/` | 참여자 입력·히트맵·결과 페이지 및 `ScheduleRoomClient` |
 | `src/app/dashboard/*` | 로그인 사용자 대시보드, 내 모임 관리, 설정 |
 | `src/app/calendar/connect/` | 외부 캘린더 연동 관리 페이지 |
-| `src/app/api/schedules/*` | 모임 CRUD, 가용시간 제출, Gemini AI 해설 API |
+| `src/app/api/schedules/*` | 모임 CRUD, 가용시간 제출, Gemini AI 해설, 확정 `.ics` 다운로드 API |
 | `src/app/api/og/*` | 카카오톡·SNS 공유용 동적 OG 이미지 (`default`, `schedule/[id]`) |
 | `src/app/api/{google,icloud,naver,everytime,calendar}/*` | 외부 캘린더·시간표 연동 API |
+| `src/components/moim/InAppBrowserBanner.tsx` | 카카오톡·SNS 인앱 브라우저 감지 및 외부 브라우저 전환 배너 |
 | `src/features/{auth,schedules}/*` | Zod 입력 검증 스키마 |
 | `src/hooks/useGridDragSelection.ts` | 모바일·데스크톱 Pointer Events 직사각형 타임 그리드 드래그 공용 훅 |
+| `src/lib/browser/in-app-browser.ts` | 인앱 브라우저 판별 및 외부 브라우저 전환 딥링크 유틸 |
 | `src/lib/og/*` | 동적 OG 메타데이터·캐시 키·Pretendard 폰트 로더·카드 템플릿 |
-| `src/lib/scheduling/*` | 가용시간 교집합, 바쁨 블록 변환, 빈 시간 계산, 직사각형 드래그(`grid-drag.ts`), `.ics` 파싱 |
+| `src/lib/scheduling/*` | 가용시간 교집합, 바쁨 블록 변환, 빈 시간 계산, 직사각형 드래그(`grid-drag.ts`), 확정 캘린더(`confirmed-calendar.ts`), `.ics` 파싱 |
 | `src/lib/schedules/*` | Prisma 일정 저장소(`store.ts`) 및 호스트 쿠키 |
 | `src/lib/gemini/insight.ts` | Gemini 2.5 Flash 추천 일정 한 줄 해설 생성기 |
 | `src/lib/{calendar,google,caldav,naver,everytime,ics}/*` | 외부 연동 어댑터 및 클라이언트 |

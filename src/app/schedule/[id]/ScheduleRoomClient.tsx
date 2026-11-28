@@ -7,8 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
 import {
   CalendarClock,
+  CalendarPlus,
+  Check,
   CheckCircle2,
   Clock3,
+  Copy,
+  Download,
+  ExternalLink,
   FileUp,
   MessageCircle,
   Users,
@@ -28,6 +33,14 @@ import { cn } from "@/lib/utils";
 import type { DayCode, TimeSlot } from "@/types/schedule";
 import type { CalendarEvent } from "@/types/calendar-event";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
+import {
+  buildConfirmedEventDescription,
+  buildConfirmedShareText,
+  buildGoogleCalendarWebUrl,
+  formatConfirmedDateLabel,
+  formatKstIsoDateTime,
+  resolveConfirmedOccurrence,
+} from "@/lib/scheduling/confirmed-calendar";
 
 interface PublicSchedule {
   id: string;
@@ -1204,6 +1217,119 @@ function HostResultPanel({
   const [confirmingKey, setConfirmingKey] = useState("");
   const [confirmError, setConfirmError] = useState("");
   const [insight, setInsight] = useState<string | null>(null);
+  const [googleLinked, setGoogleLinked] = useState(false);
+  const [registeringGoogle, setRegisteringGoogle] = useState(false);
+  const [googleEventLink, setGoogleEventLink] = useState<string | null>(null);
+  const [calendarRegisterMessage, setCalendarRegisterMessage] = useState("");
+  const [copiedNotice, setCopiedNotice] = useState(false);
+
+  // 확정된 화면에서 연동 캘린더 원클릭 등록 버튼을 제공하기 위해 연동 상태를 확인한다.
+  useEffect(() => {
+    if (schedule.status !== "confirmed") return;
+    let active = true;
+    fetch("/api/calendar/status", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setGoogleLinked(Boolean(data.googleConnected));
+      })
+      .catch(() => {
+        // 비로그인/네트워크 실패 시 웹 추가·ICS 다운로드만 노출
+      });
+    return () => {
+      active = false;
+    };
+  }, [schedule.status]);
+
+  const participantNames = useMemo(
+    () => schedule.participants.map((p) => p.name),
+    [schedule.participants],
+  );
+
+  const canonicalScheduleUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/schedule/${encodeURIComponent(schedule.id)}`
+      : `/schedule/${encodeURIComponent(schedule.id)}`;
+
+  async function registerToConnectedGoogleCalendar() {
+    if (!schedule.confirmedSlot || registeringGoogle) return;
+    setRegisteringGoogle(true);
+    setCalendarRegisterMessage("");
+
+    try {
+      const occ = resolveConfirmedOccurrence(schedule.confirmedSlot);
+      const description = buildConfirmedEventDescription({
+        scheduleUrl: canonicalScheduleUrl,
+        participantNames,
+      });
+
+      const response = await fetch("/api/google/events/create", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          calendarId: "primary",
+          summary: schedule.title,
+          startDateTime: formatKstIsoDateTime(occ.start),
+          endDateTime: formatKstIsoDateTime(occ.end),
+          timeZone: "Asia/Seoul",
+          description,
+        }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          result.error ?? "Google 캘린더에 일정을 등록하지 못했습니다.",
+        );
+      }
+
+      setGoogleEventLink(result.event?.htmlLink ?? null);
+      setCalendarRegisterMessage("내 Google 캘린더에 일정이 등록되었습니다!");
+    } catch (caught) {
+      setCalendarRegisterMessage(
+        caught instanceof Error
+          ? caught.message
+          : "캘린더 등록 중 오류가 발생했습니다.",
+      );
+    } finally {
+      setRegisteringGoogle(false);
+    }
+  }
+
+  async function copyConfirmedAnnouncement() {
+    if (!schedule.confirmedSlot) return;
+    const text = buildConfirmedShareText({
+      title: schedule.title,
+      slot: schedule.confirmedSlot,
+      scheduleUrl: canonicalScheduleUrl,
+      participantNames,
+    });
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedNotice(true);
+        setTimeout(() => setCopiedNotice(false), 2000);
+        return;
+      }
+    } catch {
+      // 폴백
+    }
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      if (ok) {
+        setCopiedNotice(true);
+        setTimeout(() => setCopiedNotice(false), 2000);
+      }
+    } catch {
+      // 복사 불가 환경 무시
+    }
+  }
 
   // 추천 시간이 있을 때 Gemini 한 줄 해설을 불러온다.
   // 추천 슬롯의 "내용"이 바뀌면(개수가 같아도 1순위가 달라지면) 다시 요청한다.
@@ -1353,7 +1479,11 @@ function HostResultPanel({
                 시간이 확정되었습니다
               </p>
               <p className="mt-2 font-black text-2xl">
-                {formatSlot(schedule.confirmedSlot)}
+                {formatConfirmedDateLabel(schedule.confirmedSlot)}
+              </p>
+              <p className="mt-1 text-xs font-semibold text-green-700/90">
+                {formatSlot(schedule.confirmedSlot)} · 참여{" "}
+                {schedule.participants.length}명
               </p>
             </div>
 
@@ -1543,29 +1673,101 @@ function HostResultPanel({
           <section className="rounded-[2rem] border border-brand-border-muted bg-brand-bg-light p-6">
             <div className="mb-2 flex items-center gap-2 text-lg font-extrabold text-brand-text-primary">
               <CalendarClock className="h-5 w-5 text-brand-purple" />
-              캘린더에 추가
+              캘린더에 추가 · 공유
             </div>
             <p className="mb-4 text-xs font-semibold leading-relaxed text-brand-text-muted">
-              확정된 일정을 내 캘린더에 추가하세요.
+              확정된 일정({formatConfirmedDateLabel(schedule.confirmedSlot)})을
+              원클릭으로 캘린더에 등록하거나 단톡방에 공유하세요.
             </p>
-            <div className="grid gap-2">
+            <div className="grid gap-2.5">
+              {googleLinked ? (
+                <button
+                  type="button"
+                  onClick={registerToConnectedGoogleCalendar}
+                  disabled={registeringGoogle || Boolean(googleEventLink)}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-purple text-sm font-bold text-white hover:bg-brand-purple-hover disabled:opacity-60 transition-all shadow-sm"
+                >
+                  {registeringGoogle ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Google 캘린더 등록 중...
+                    </>
+                  ) : googleEventLink ? (
+                    <>
+                      <Check className="h-4 w-4" />내 Google 캘린더 등록 완료
+                    </>
+                  ) : (
+                    <>
+                      <CalendarPlus className="h-4 w-4" />내 Google 캘린더에
+                      바로 등록
+                    </>
+                  )}
+                </button>
+              ) : null}
+
               <a
-                href={googleCalendarUrl(schedule.title, schedule.confirmedSlot)}
+                href={buildGoogleCalendarWebUrl({
+                  title: schedule.title,
+                  slot: schedule.confirmedSlot,
+                  scheduleUrl: canonicalScheduleUrl,
+                  participantNames,
+                })}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-11 items-center justify-center rounded-xl border border-brand-border-muted bg-white text-sm font-bold text-brand-text-primary hover:border-brand-purple transition-all no-underline shadow-sm"
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand-border-muted bg-white text-sm font-bold text-brand-text-primary hover:border-brand-purple transition-all no-underline shadow-sm"
               >
-                Google 캘린더에 추가
+                <ExternalLink className="h-4 w-4 text-brand-purple" />
+                Google 캘린더 웹으로 추가
               </a>
+
+              <a
+                href={`/api/schedules/${encodeURIComponent(schedule.id)}/ics`}
+                download
+                className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-text-primary text-sm font-bold text-white hover:opacity-90 transition-all no-underline shadow-sm"
+              >
+                <Download className="h-4 w-4" />
+                Apple · Outlook 캘린더 (.ics)
+              </a>
+
               <button
                 type="button"
-                onClick={() =>
-                  downloadScheduleIcs(schedule.title, schedule.confirmedSlot!)
-                }
-                className="inline-flex h-11 items-center justify-center rounded-xl bg-brand-text-primary text-sm font-bold text-white hover:opacity-90 transition-all shadow-sm"
+                onClick={copyConfirmedAnnouncement}
+                className={cn(
+                  "inline-flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-bold transition-all shadow-sm",
+                  copiedNotice
+                    ? "bg-[#e7f8ee] text-[#1f9254]"
+                    : "bg-[#fee500] text-[#191919] hover:bg-[#ebd200]",
+                )}
               >
-                Apple 캘린더에 추가
+                {copiedNotice ? (
+                  <>
+                    <Check className="h-4 w-4" />
+                    확정 안내 문구 복사됨
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    단톡방 확정 공지 복사
+                  </>
+                )}
               </button>
+
+              {calendarRegisterMessage ? (
+                <div className="rounded-xl border border-brand-border-muted bg-white p-3 text-xs font-semibold text-brand-text-secondary">
+                  <p>{calendarRegisterMessage}</p>
+                  {googleEventLink ? (
+                    <a
+                      href={googleEventLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-1.5 inline-flex items-center gap-1 font-bold text-brand-purple hover:underline"
+                    >
+                      등록된 일정 열기
+                      <ExternalLink className="h-3 w-3" />
+                    </a>
+                  ) : null}
+                </div>
+              ) : null}
             </div>
           </section>
         ) : (
@@ -1583,79 +1785,6 @@ function HostResultPanel({
       </aside>
     </div>
   );
-}
-
-// 확정 슬롯은 요일 기반({day,startHour,endHour})이므로,
-// 다가오는 해당 요일의 실제 날짜로 환산해 캘린더 일정 start/end를 만든다.
-function nextOccurrence(slot: TimeSlot): { start: Date; end: Date } {
-  const now = new Date();
-  const start = new Date(now);
-  start.setHours(slot.startHour, 0, 0, 0);
-  const jsDay = DAY_CODE_TO_JS_DAY[slot.day];
-  if (jsDay === undefined) {
-    throw new Error(`Invalid day code: ${slot.day}`);
-  }
-  let diff = (jsDay - now.getDay() + 7) % 7;
-  if (diff === 0 && start.getTime() <= now.getTime()) {
-    diff = 7; // 오늘 해당 요일이지만 시작 시간이 이미 지났으면 다음 주
-  }
-  start.setDate(now.getDate() + diff);
-  const end = new Date(start);
-  end.setHours(slot.endHour, 0, 0, 0);
-  return { start, end };
-}
-
-function formatCalendarStamp(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return (
-    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
-    `T${pad(date.getHours())}${pad(date.getMinutes())}00`
-  );
-}
-
-function googleCalendarUrl(title: string, slot: TimeSlot): string {
-  const { start, end } = nextOccurrence(slot);
-  const params = new URLSearchParams({
-    action: "TEMPLATE",
-    text: title,
-    dates: `${formatCalendarStamp(start)}/${formatCalendarStamp(end)}`,
-    details: "MOIM에서 확정된 모임 일정입니다.",
-  });
-  return `https://calendar.google.com/calendar/render?${params.toString()}`;
-}
-
-function downloadScheduleIcs(title: string, slot: TimeSlot) {
-  const { start, end } = nextOccurrence(slot);
-  const escapeText = (value: string) =>
-    value
-      .replace(/\\/g, "\\\\")
-      .replace(/;/g, "\\;")
-      .replace(/,/g, "\\,")
-      .replace(/\n/g, "\\n");
-  const ics = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//MOIM//Schedule//KO",
-    "BEGIN:VEVENT",
-    `UID:${Date.now()}@moim`,
-    `DTSTAMP:${formatCalendarStamp(new Date())}`,
-    `DTSTART:${formatCalendarStamp(start)}`,
-    `DTEND:${formatCalendarStamp(end)}`,
-    `SUMMARY:${escapeText(title)}`,
-    "DESCRIPTION:MOIM에서 확정된 모임 일정입니다.",
-    "END:VEVENT",
-    "END:VCALENDAR",
-  ].join("\r\n");
-
-  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${title || "moim"}.ics`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
 }
 
 function formatSlot(slot: TimeSlot): string {
