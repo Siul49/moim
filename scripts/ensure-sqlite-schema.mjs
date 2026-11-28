@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import dotenv from "dotenv";
 
 if (existsSync(".env.test")) {
@@ -12,6 +12,22 @@ const dbUrl = process.env.DATABASE_URL || "";
 if (dbUrl.startsWith("postgres://") || dbUrl.startsWith("postgresql://")) {
   console.log("Using PostgreSQL database. Skipping SQLite schema auto-creation.");
   process.exit(0);
+}
+
+const schemaContent = existsSync("prisma/schema.prisma")
+  ? readFileSync("prisma/schema.prisma", "utf8")
+  : "";
+const isPostgresSchema = /provider\s*=\s*"postgresql"/.test(schemaContent);
+
+if (isPostgresSchema) {
+  console.error(
+    [
+      "[db:migrate] prisma/schema.prisma is configured for PostgreSQL, but DATABASE_URL is missing or not a PostgreSQL URL.",
+      "  - Set DATABASE_URL (postgresql://...) in .env or .env.test, then run: npx prisma db push",
+      "  - To run DB-independent unit tests without PostgreSQL: npx vitest run --exclude \"src/lib/schedules/__tests__/store.test.ts\"",
+    ].join("\n"),
+  );
+  process.exit(1);
 }
 
 if (process.env.NODE_ENV !== "production") {
