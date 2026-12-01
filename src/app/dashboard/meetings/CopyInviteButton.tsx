@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
 import { Check, Copy } from "lucide-react";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { cn } from "@/lib/utils";
 
 export function CopyInviteButton({ scheduleId }: { scheduleId: string }) {
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback(1800);
 
   async function handleCopy() {
     const inviteUrl =
@@ -13,33 +13,7 @@ export function CopyInviteButton({ scheduleId }: { scheduleId: string }) {
         ? `${window.location.origin}/schedule/${encodeURIComponent(scheduleId)}`
         : `/schedule/${encodeURIComponent(scheduleId)}`;
 
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(inviteUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
-        return;
-      }
-    } catch {
-      // 폴백
-    }
-
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = inviteUrl;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(textarea);
-      if (ok) {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1800);
-      }
-    } catch {
-      // 복사 불가 환경 무시
-    }
+    await copy(inviteUrl);
   }
 
   return (

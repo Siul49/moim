@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AlertTriangle, Check, Copy, ExternalLink } from "lucide-react";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import {
   buildExternalBrowserUrl,
   detectInAppBrowser,
@@ -55,7 +56,7 @@ export function InAppBrowserBanner({
 }: InAppBrowserBannerProps) {
   const detected = useInAppBrowserInfo();
   const info = browserInfo ?? detected;
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyFeedback(2000);
 
   if (!info.isInApp) {
     return null;
@@ -80,32 +81,7 @@ export function InAppBrowserBanner({
 
   const handleCopyLink = async () => {
     if (!currentUrl) return;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(currentUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-        return;
-      }
-    } catch {
-      // 폴백 시도
-    }
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = currentUrl;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(textarea);
-      if (ok) {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
-    } catch {
-      // 복사 불가 환경 무시
-    }
+    await copy(currentUrl);
   };
 
   return (

@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import { useGridDragSelection } from "@/hooks/useGridDragSelection";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -1244,8 +1245,9 @@ function HostResultPanel({
   const [registeringGoogle, setRegisteringGoogle] = useState(false);
   const [googleEventLink, setGoogleEventLink] = useState<string | null>(null);
   const [calendarRegisterMessage, setCalendarRegisterMessage] = useState("");
-  const [copiedNotice, setCopiedNotice] = useState(false);
-  const [copiedReminder, setCopiedReminder] = useState(false);
+  const { copied: copiedNotice, copy: copyNoticeText } = useCopyFeedback(2000);
+  const { copied: copiedReminder, copy: copyReminderText } =
+    useCopyFeedback(2000);
 
   // 확정된 화면에서 연동 캘린더 원클릭 등록 버튼을 제공하기 위해 연동 상태를 확인한다.
   useEffect(() => {
@@ -1327,32 +1329,7 @@ function HostResultPanel({
       scheduleUrl: canonicalScheduleUrl,
       participantNames,
     });
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        setCopiedNotice(true);
-        setTimeout(() => setCopiedNotice(false), 2000);
-        return;
-      }
-    } catch {
-      // 폴백
-    }
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(textarea);
-      if (ok) {
-        setCopiedNotice(true);
-        setTimeout(() => setCopiedNotice(false), 2000);
-      }
-    } catch {
-      // 복사 불가 환경 무시
-    }
+    await copyNoticeText(text);
   }
 
   const fallbackSlots = useMemo(() => {
@@ -1444,32 +1421,7 @@ function HostResultPanel({
       candidateEndHour: schedule.candidateEndHour,
       scheduleUrl: canonicalScheduleUrl,
     });
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-        setCopiedReminder(true);
-        setTimeout(() => setCopiedReminder(false), 2000);
-        return;
-      }
-    } catch {
-      // 폴백
-    }
-    try {
-      const textarea = document.createElement("textarea");
-      textarea.value = text;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(textarea);
-      if (ok) {
-        setCopiedReminder(true);
-        setTimeout(() => setCopiedReminder(false), 2000);
-      }
-    } catch {
-      // 복사 불가 환경 무시
-    }
+    await copyReminderText(text);
   }
 
   const heatmapRows = useMemo(() => {

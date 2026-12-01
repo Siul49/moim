@@ -2,10 +2,8 @@
 
 import {
   FormEvent,
-  useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import type { ReactNode } from "react";
@@ -33,6 +31,7 @@ import { TIME_OPTIONS } from "@/lib/scheduling/time-slot";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
 import type { CalendarEvent } from "@/types/calendar-event";
 import { useGridDragSelection } from "@/hooks/useGridDragSelection";
+import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import type { ScheduleDraftPreset } from "@/lib/scheduling/schedule-template";
 
 const DAY_OPTIONS: { value: DayCode; label: string }[] = [
@@ -1033,63 +1032,6 @@ function validateScheduleForm({
         throw new Error("응답 마감일은 후보 날짜 범위 내에 있어야 합니다.");
       }
     }
-  }
-}
-
-function useCopyFeedback(resetMs = 1800) {
-  const [copied, setCopied] = useState(false);
-  const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resetMsRef = useRef(resetMs);
-
-  useEffect(() => {
-    resetMsRef.current = resetMs;
-  }, [resetMs]);
-
-  const copy = useCallback(async (value: string) => {
-    const ok = await copyText(value);
-    if (ok) {
-      setCopied(true);
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-      timeoutRef.current = setTimeout(
-        () => setCopied(false),
-        resetMsRef.current,
-      );
-    }
-    return ok;
-  }, []);
-
-  useEffect(
-    () => () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    },
-    [],
-  );
-
-  return { copied, copy };
-}
-
-async function copyText(value: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(value);
-      return true;
-    }
-  } catch {
-    // 보안 컨텍스트가 아니거나 권한이 없으면 아래 레거시 방식으로 폴백
-  }
-
-  try {
-    const textarea = document.createElement("textarea");
-    textarea.value = value;
-    textarea.style.position = "fixed";
-    textarea.style.opacity = "0";
-    document.body.appendChild(textarea);
-    textarea.select();
-    const ok = document.execCommand("copy");
-    document.body.removeChild(textarea);
-    return ok;
-  } catch {
-    return false;
   }
 }
 
