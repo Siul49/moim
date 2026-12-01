@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import type { DayCode, TimeSlot } from "@/types/schedule";
 import type { CalendarEvent } from "@/types/calendar-event";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
+import { findBestFallbackSlots } from "@/lib/scheduling/fallback-slots";
 import {
   buildConfirmedEventDescription,
   buildConfirmedShareText,
@@ -1236,6 +1237,9 @@ function HostResultPanel({
   const [confirmingKey, setConfirmingKey] = useState("");
   const [confirmError, setConfirmError] = useState("");
   const [insight, setInsight] = useState<string | null>(null);
+  const [insightSource, setInsightSource] = useState<"gemini" | "summary" | null>(
+    null,
+  );
   const [googleLinked, setGoogleLinked] = useState(false);
   const [registeringGoogle, setRegisteringGoogle] = useState(false);
   const [googleEventLink, setGoogleEventLink] = useState<string | null>(null);
@@ -1351,37 +1355,80 @@ function HostResultPanel({
     }
   }
 
-  // 추천 시간이 있을 때 Gemini 한 줄 해설을 불러온다.
-  // 추천 슬롯의 "내용"이 바뀌면(개수가 같아도 1순위가 달라지면) 다시 요청한다.
-  const insightKey = useMemo(
-    () =>
-      schedule.commonSlots
+  const fallbackSlots = useMemo(() => {
+    if (schedule.commonSlots.length > 0 || schedule.participants.length < 2) {
+      return [];
+    }
+    return findBestFallbackSlots({
+      participants: schedule.participants,
+      candidateDays: schedule.candidateDays,
+      candidateStartHour: schedule.candidateStartHour,
+      candidateEndHour: schedule.candidateEndHour,
+      durationMinutes: schedule.durationMinutes,
+      limit: 3,
+    });
+  }, [
+    schedule.commonSlots.length,
+    schedule.participants,
+    schedule.candidateDays,
+    schedule.candidateStartHour,
+    schedule.candidateEndHour,
+    schedule.durationMinutes,
+  ]);
+
+  // 추천 시간 또는 최다 참석 대안 시간이 있을 때 AI/요약 해설을 불러온다.
+  // 슬롯 구성이나 참여자 가용 상태가 바뀌면 다시 요청한다.
+  const insightKey = useMemo(() => {
+    if (schedule.commonSlots.length > 0) {
+      return `common:${schedule.commonSlots
         .slice(0, 3)
         .map((s) => `${s.day}-${s.startHour}-${s.endHour}`)
-        .join("|"),
-    [schedule.commonSlots],
-  );
+        .join("|")}:p${schedule.participants.length}`;
+    }
+    if (fallbackSlots.length > 0) {
+      return `fallback:${fallbackSlots
+        .map(
+          (item) =>
+            `${item.slot.day}-${item.slot.startHour}-${item.slot.endHour}-${item.availableCount}/${item.totalCount}`,
+        )
+        .join("|")}`;
+    }
+    return "";
+  }, [schedule.commonSlots, schedule.participants.length, fallbackSlots]);
+
   useEffect(() => {
     if (!insightKey) {
       setInsight(null);
+      setInsightSource(null);
       return;
     }
     const controller = new AbortController();
-    // 추천이 바뀌면 이전 해설을 먼저 비워 stale 노출을 막는다.
+    // 추천이나 대안이 바뀌면 이전 해설을 먼저 비워 stale 노출을 막는다.
     setInsight(null);
+    setInsightSource(null);
     fetch(`/api/schedules/${schedule.id}/insight`, {
       cache: "no-store",
       signal: controller.signal,
     })
       .then(async (res) => {
-        if (!res.ok) return null;
+        if (!res.ok) return { insight: null, source: null };
         const data = await res.json();
-        return typeof data.insight === "string" ? data.insight : null;
+        return {
+          insight: typeof data.insight === "string" ? data.insight : null,
+          source:
+            data.source === "gemini" || data.source === "summary"
+              ? data.source
+              : null,
+        };
       })
-      .then((nextInsight) => setInsight(nextInsight))
+      .then((next) => {
+        setInsight(next.insight);
+        setInsightSource(next.source);
+      })
       .catch(() => {
         // 해설은 부가 기능이므로 실패 시 노출하지 않는다(abort 포함).
         setInsight(null);
+        setInsightSource(null);
       });
     return () => {
       controller.abort();
@@ -1578,10 +1625,18 @@ function HostResultPanel({
                 data-testid="ai-insight"
                 className="rounded-[1.5rem] border border-brand-border-muted bg-gradient-to-br from-brand-bg-light to-white p-5 shadow-sm"
               >
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-600">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Gemini AI
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-600">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {insightSource === "gemini" ? "Gemini AI" : "일정 분석 요약"}
+                  </span>
+                  {schedule.commonSlots.length === 0 &&
+                  fallbackSlots.length > 0 ? (
+                    <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-700">
+                      대안 시간 분석
+                    </span>
+                  ) : null}
+                </div>
                 <p className="mt-3 text-sm font-bold leading-relaxed text-brand-text-primary sm:text-base">
                   {insight}
                 </p>
@@ -1628,6 +1683,46 @@ function HostResultPanel({
                   );
                 })}
               </ul>
+            ) : fallbackSlots.length > 0 ? (
+              <div className="grid gap-3">
+                <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-sm font-bold text-amber-900">
+                  <p>전원 가능한 시간은 아직 없지만, 불참자가 가장 적은 대안 시간입니다.</p>
+                  <p className="mt-1 text-xs font-semibold text-amber-800/90">
+                    일정 확정은 전원 가능 시간이 생겼을 때 진행할 수 있습니다.
+                  </p>
+                </div>
+                <ul className="grid gap-3" data-testid="fallback-slots">
+                  {fallbackSlots.map((item, index) => {
+                    const key = `${item.slot.day}-${item.slot.startHour}-${item.slot.endHour}`;
+                    return (
+                      <li
+                        key={key}
+                        className="grid gap-2 rounded-[1.5rem] border border-brand-border-muted bg-gradient-to-br from-brand-bg-light to-white p-5 shadow-premium"
+                      >
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="inline-flex items-center rounded-full bg-brand-bg-muted px-3 py-1 text-xs font-bold text-brand-purple">
+                            최다 참석 대안 {index + 1}
+                          </span>
+                          <span className="inline-flex items-center rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                            {item.availableCount}/{item.totalCount}명 가능
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xl font-extrabold text-brand-text-primary">
+                          {formatSlot(item.slot)}
+                        </p>
+                        <p className="text-xs font-semibold text-brand-text-secondary">
+                          가능: {item.availableNames.join(", ")}
+                        </p>
+                        {item.absentNames.length > 0 ? (
+                          <p className="text-xs font-bold text-amber-700">
+                            불참(조율 필요): {item.absentNames.join(", ")}
+                          </p>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ) : (
               <p className="rounded-2xl bg-brand-bg-light p-4 text-sm font-bold text-brand-text-muted border border-brand-border-muted">
                 아직 겹치는 시간이 없습니다
