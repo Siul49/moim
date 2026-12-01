@@ -76,3 +76,14 @@ export const confirmScheduleSchema = z.object({
   confirmedSlot: timeSlotSchema,
   hostToken: z.string().optional(),
 });
+
+export const submitAvailabilitySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "이름은 1자 이상이어야 합니다.")
+    .max(40, "이름은 40자 이하여야 합니다."),
+  available: z
+    .array(timeSlotSchema)
+    .min(1, "가능한 시간을 최소 1개 이상 선택해 주세요."),
+});

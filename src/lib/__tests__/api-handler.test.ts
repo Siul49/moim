@@ -23,12 +23,15 @@ describe("apiErrorHandler inside createApiHandler", () => {
     if (originalEnv) vi.stubEnv("NODE_ENV", originalEnv);
     // 환경변수 기본값 설정
     process.env.DATABASE_URL = "mock-db-url";
-    process.env.JWT_SECRET = "mock-jwt-secret";
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example-project.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "mock-supabase-anon-key";
+    process.env.ENCRYPTION_SECRET = "0".repeat(64);
     process.env.GOOGLE_CALENDAR_CLIENT_ID = "mock-google-client-id";
     process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "mock-google-client-secret";
     process.env.NAVER_CLIENT_ID = "mock-naver-client-id";
     process.env.NAVER_CLIENT_SECRET = "mock-naver-client-secret";
     process.env.GEMINI_API_KEY = "mock-gemini-key";
+    delete process.env.JWT_SECRET;
   });
 
   afterEach(() => {
@@ -80,6 +83,7 @@ describe("apiErrorHandler inside createApiHandler", () => {
     expect(body.envStatus).toBeDefined();
     expect(body.envStatus.NAVER_CLIENT_ID).toBe(false);
     expect(body.envStatus.DATABASE_URL).toBe(true);
+    expect(body.envStatus.JWT_SECRET).toBeUndefined();
   });
 
   test("개발 환경(development)에서 일반 에러 발생 시 에러명과 디버깅 힌트를 포함한다", async () => {

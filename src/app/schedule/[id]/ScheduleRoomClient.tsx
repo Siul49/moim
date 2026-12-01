@@ -382,7 +382,9 @@ export function ScheduleRoomClient({
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error ?? "가능 시간을 제출할 수 없습니다.");
+        throw new Error(
+          result.error ?? result.message ?? "가능 시간을 제출할 수 없습니다.",
+        );
       }
 
       setSchedule(result.schedule);
