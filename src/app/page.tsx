@@ -50,6 +50,23 @@ export default async function Home() {
           </p>
         </ScrollReveal>
 
+        <ScrollReveal duration={600} delay={280}>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+            <Link
+              href="/schedule/create"
+              className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple px-7 text-base font-extrabold text-white shadow-md transition-all duration-200 hover:scale-[1.03] hover:bg-brand-purple-hover active:scale-95 no-underline"
+            >
+              지금 모임 만들기
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex h-12 items-center justify-center rounded-xl border border-brand-border-gray bg-white px-7 text-base font-bold text-brand-text-primary shadow-sm transition-all duration-200 hover:scale-[1.03] hover:border-brand-purple hover:bg-brand-bg-light active:scale-95 no-underline"
+            >
+              로그인하기
+            </Link>
+          </div>
+        </ScrollReveal>
+
         <ScrollReveal duration={750} delay={350} className="w-full">
           <div className="mt-16 w-full transform transition-all duration-500 hover:scale-[1.01]">
             <SchedulerPreview />
@@ -76,10 +93,9 @@ export default async function Home() {
         <ScrollReveal direction="right" duration={800} className="w-full">
           <div className="rounded-[2rem] border border-brand-border-muted bg-white p-6 shadow-premium hover:shadow-premium-lg transition-all duration-300 hover:-translate-y-1">
             {[
-              ["Google 캘린더", "user@gmail.com 연동됨", "연동 해제"],
-              ["Apple 캘린더", "연동되지 않음", "연동하기"],
-              ["학생 캘린더", "연동되지 않음", "연동하기"],
-              ["에브리타임", "시간표 캡처 이미지 업로드", "캡처 업로드"],
+              ["Google 캘린더", "업무와 개인 일정 실시간 동기화", "연동하기"],
+              ["Apple 캘린더", "iCloud 앱 전용 암호로 안전 연동", "연동하기"],
+              ["에브리타임", "공유 URL·ICS 시간표 자동 변환", "연동하기"],
               [".ics 파일 업로드", "기타 캘린더 직접 파일 업로드", "파일 선택"],
             ].map(([title, meta, action]) => (
               <div
@@ -146,7 +162,7 @@ export default async function Home() {
             </h2>
             <p className="mt-7 text-2xl font-medium leading-10 text-brand-text-secondary">
               더 이상 &quot;언제 시간 돼?&quot;라고 물어볼 필요 없이 AI가 모임
-              멤버들의 빈 시간을 자동으로 분석하여 최적의 시간과 장소를
+              멤버들의 빈 시간을 자동으로 분석하여 최적의 시간과 한 줄 해설을
               찾아냅니다.
             </p>
           </div>
