@@ -13,8 +13,11 @@ vi.mock("next/headers", () => ({
 
 import {
   buildAuthUrl,
+  createGoogleOAuthState,
   exchangeCodeForTokens,
+  isMatchingOAuthState,
   refreshAccessToken,
+  resolveSafeGoogleOAuthOrigin,
 } from "../auth";
 
 const mockFetch = vi.fn();
@@ -146,6 +149,88 @@ describe("refreshAccessToken", () => {
 
     await expect(refreshAccessToken("revoked-token")).rejects.toThrow(
       "토큰 갱신 실패",
+    );
+  });
+});
+
+describe("createGoogleOAuthState / isMatchingOAuthState", () => {
+  test("32자 이상의 URL-safe 랜덤 state를 생성하고 매 호출마다 다른 값을 반환한다", () => {
+    const stateA = createGoogleOAuthState();
+    const stateB = createGoogleOAuthState();
+
+    expect(stateA.length).toBeGreaterThanOrEqual(32);
+    expect(stateA).toMatch(/^[A-Za-z0-9_-]+$/);
+    expect(stateA).not.toBe(stateB);
+  });
+
+  test("상수 시간 state 비교는 동일 문자열만 허용하고 누락·불일치·길이 차이를 거부한다", () => {
+    const state = createGoogleOAuthState();
+
+    expect(isMatchingOAuthState(state, state)).toBe(true);
+    expect(isMatchingOAuthState(state, `${state}x`)).toBe(false);
+    expect(isMatchingOAuthState(state, `${state.slice(0, -1)}A`)).toBe(false);
+    expect(isMatchingOAuthState(null, state)).toBe(false);
+    expect(isMatchingOAuthState(state, undefined)).toBe(false);
+    expect(isMatchingOAuthState("", "")).toBe(false);
+  });
+});
+
+describe("resolveSafeGoogleOAuthOrigin", () => {
+  test("동일 오리진, www↔apex, 설정된 envBaseUrl은 허용한다", () => {
+    expect(
+      resolveSafeGoogleOAuthOrigin(
+        "https://moim.kr",
+        "https://moim.kr",
+      ),
+    ).toBe("https://moim.kr");
+
+    expect(
+      resolveSafeGoogleOAuthOrigin(
+        "https://www.moim.kr",
+        "https://moim.kr",
+      ),
+    ).toBe("https://www.moim.kr");
+
+    expect(
+      resolveSafeGoogleOAuthOrigin(
+        "https://moim.kr",
+        "https://www.moim.kr",
+      ),
+    ).toBe("https://moim.kr");
+
+    expect(
+      resolveSafeGoogleOAuthOrigin(
+        "https://preview.moim.kr",
+        "https://moim.kr",
+        "https://preview.moim.kr",
+      ),
+    ).toBe("https://preview.moim.kr");
+  });
+
+  test("외부 도메인, 접미사 위장, 프로토콜 다운그레이드, 경로/자격증명 주입, 잘못된 URL은 requestOrigin으로 차단 폴백한다", () => {
+    const fallback = "https://moim.kr";
+
+    expect(resolveSafeGoogleOAuthOrigin("https://evil.com", fallback)).toBe(
+      fallback,
+    );
+    expect(
+      resolveSafeGoogleOAuthOrigin("https://moim.kr.evil.com", fallback),
+    ).toBe(fallback);
+    expect(resolveSafeGoogleOAuthOrigin("http://www.moim.kr", fallback)).toBe(
+      fallback,
+    );
+    expect(resolveSafeGoogleOAuthOrigin("https://moim.kr/evil", fallback)).toBe(
+      fallback,
+    );
+    expect(
+      resolveSafeGoogleOAuthOrigin("https://evil.com@moim.kr", fallback),
+    ).toBe(fallback);
+    expect(resolveSafeGoogleOAuthOrigin("javascript:alert(1)", fallback)).toBe(
+      fallback,
+    );
+    expect(resolveSafeGoogleOAuthOrigin("not-a-url", fallback)).toBe(fallback);
+    expect(resolveSafeGoogleOAuthOrigin("https://www.localhost", "https://localhost")).toBe(
+      "https://localhost",
     );
   });
 });
