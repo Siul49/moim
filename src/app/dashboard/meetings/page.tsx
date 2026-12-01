@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Clock, ExternalLink, Users } from "lucide-react";
+import { CalendarDays, Clock, CopyPlus, ExternalLink, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { parseCandidateDaysJson } from "@/lib/scheduling/calendar-board";
@@ -168,6 +168,14 @@ export default async function DashboardMeetingsPage() {
                   >
                     방 진입
                     <ExternalLink className="h-3.5 w-3.5 text-brand-text-muted" />
+                  </Link>
+                  <Link
+                    href={`/schedule/create?from=${encodeURIComponent(sched.id)}`}
+                    title="이 모임 설정으로 새 모임 만들기"
+                    className="inline-flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-brand-border-gray bg-white px-2.5 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple hover:bg-brand-bg-light transition-all no-underline shadow-sm"
+                  >
+                    <CopyPlus className="h-3.5 w-3.5" />
+                    복제
                   </Link>
                   <CopyInviteButton scheduleId={sched.id} />
                   {isHost ? <DeleteMeetingButton scheduleId={sched.id} /> : null}

@@ -12,6 +12,7 @@ import {
   CheckCircle2,
   Clock3,
   Copy,
+  CopyPlus,
   Download,
   ExternalLink,
   FileUp,
@@ -1788,6 +1789,16 @@ function HostResultPanel({
                   </>
                 )}
               </button>
+
+              {canManage ? (
+                <Link
+                  href={`/schedule/create?from=${encodeURIComponent(schedule.id)}`}
+                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-brand-border-muted bg-white text-sm font-bold text-brand-purple hover:border-brand-purple hover:bg-brand-bg-muted/50 transition-all no-underline shadow-sm"
+                >
+                  <CopyPlus className="h-4 w-4" />
+                  같은 설정으로 다음 모임 만들기
+                </Link>
+              ) : null}
 
               {calendarRegisterMessage ? (
                 <div className="rounded-xl border border-brand-border-muted bg-white p-3 text-xs font-semibold text-brand-text-secondary">
