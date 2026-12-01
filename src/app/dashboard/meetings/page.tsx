@@ -3,21 +3,12 @@ import { CalendarDays, Clock, CopyPlus, ExternalLink, Users } from "lucide-react
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { parseCandidateDaysJson } from "@/lib/scheduling/calendar-board";
+import { DAY_SHORT_LABELS } from "@/lib/scheduling/format";
 import type { DayCode } from "@/types/schedule";
 import { CopyInviteButton } from "./CopyInviteButton";
 import { DeleteMeetingButton } from "./DeleteMeetingButton";
 
 export const dynamic = "force-dynamic";
-
-const DAY_LABELS: Record<DayCode, string> = {
-  MON: "월",
-  TUE: "화",
-  WED: "수",
-  THU: "목",
-  FRI: "금",
-  SAT: "토",
-  SUN: "일",
-};
 
 export default async function DashboardMeetingsPage() {
   const supabase = await createClient();
@@ -152,7 +143,7 @@ export default async function DashboardMeetingsPage() {
                                   : "bg-white text-brand-text-light border-brand-border-gray"
                               }`}
                             >
-                              {DAY_LABELS[day as DayCode]}
+                              {DAY_SHORT_LABELS[day as DayCode]}
                             </span>
                           );
                         },

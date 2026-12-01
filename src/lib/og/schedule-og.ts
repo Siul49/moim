@@ -1,31 +1,17 @@
 import type { Metadata } from "next";
 import type { PublicSchedule } from "@/lib/schedules/store";
+import {
+  DAY_LABELS,
+  DAY_ORDER,
+  DAY_SHORT_LABELS,
+  formatHour,
+} from "@/lib/scheduling/format";
 import type { DayCode, TimeSlot } from "@/types/schedule";
+
+export { formatHour };
 
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
-
-const DAY_ORDER: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-
-const DAY_SHORT_LABELS: Record<DayCode, string> = {
-  MON: "월",
-  TUE: "화",
-  WED: "수",
-  THU: "목",
-  FRI: "금",
-  SAT: "토",
-  SUN: "일",
-};
-
-const DAY_FULL_LABELS: Record<DayCode, string> = {
-  MON: "월요일",
-  TUE: "화요일",
-  WED: "수요일",
-  THU: "목요일",
-  FRI: "금요일",
-  SAT: "토요일",
-  SUN: "일요일",
-};
 
 export interface ScheduleOgViewModel {
   isFallback: boolean;
@@ -95,10 +81,6 @@ export function formatCandidateDaysSummary(days: DayCode[]): string {
   return unique.map((day) => DAY_SHORT_LABELS[day]).join("·");
 }
 
-export function formatHour(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
-}
-
 export function formatHourRange(startHour: number, endHour: number): string {
   return `${formatHour(startHour)}~${formatHour(endHour)}`;
 }
@@ -113,7 +95,7 @@ export function formatDurationLabel(durationMinutes: number): string {
 }
 
 export function formatConfirmedSlotLabel(slot: TimeSlot): string {
-  const dayLabel = DAY_FULL_LABELS[slot.day] ?? slot.day;
+  const dayLabel = DAY_LABELS[slot.day] ?? slot.day;
   return `${dayLabel} ${formatHourRange(slot.startHour, slot.endHour)}`;
 }
 

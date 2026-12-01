@@ -29,6 +29,11 @@ import { cn } from "@/lib/utils";
 import type { DayCode } from "@/types/schedule";
 import { TIME_OPTIONS } from "@/lib/scheduling/time-slot";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
+import {
+  DAY_SHORT_LABELS,
+  addDays,
+  startOfToday,
+} from "@/lib/scheduling/format";
 import type { CalendarEvent } from "@/types/calendar-event";
 import { useGridDragSelection } from "@/hooks/useGridDragSelection";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
@@ -44,33 +49,9 @@ const DAY_OPTIONS: { value: DayCode; label: string }[] = [
   { value: "SUN", label: "일요일" },
 ];
 
-const DAY_SHORT_LABELS: Record<DayCode, string> = {
-  MON: "월",
-  TUE: "화",
-  WED: "수",
-  THU: "목",
-  FRI: "금",
-  SAT: "토",
-  SUN: "일",
-};
-
 // 8:00 to 22:00 (14 hours range)
 const HOURS = Array.from({ length: 14 }, (_, index) => index + 8);
 const ALL_DAY_CODES: DayCode[] = DAY_OPTIONS.map((d) => d.value);
-
-/** 오늘 0시(로컬) */
-function startOfToday(): Date {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return now;
-}
-
-/** date에 days일 더한 새 Date */
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
 
 function buildDefaultWeekdaySlots(): string[] {
   const slots: string[] = [];

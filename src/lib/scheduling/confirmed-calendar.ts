@@ -1,26 +1,7 @@
 import type { DayCode, TimeSlot } from "@/types/schedule";
+import { DAY_CODE_TO_JS_DAY, DAY_SHORT_LABELS } from "./format";
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
-
-const DAY_CODE_TO_JS_DAY: Record<DayCode, number> = {
-  SUN: 0,
-  MON: 1,
-  TUE: 2,
-  WED: 3,
-  THU: 4,
-  FRI: 5,
-  SAT: 6,
-};
-
-const DAY_SHORT_LABELS: Record<DayCode, string> = {
-  MON: "월",
-  TUE: "화",
-  WED: "수",
-  THU: "목",
-  FRI: "금",
-  SAT: "토",
-  SUN: "일",
-};
 
 export interface ConfirmedOccurrence {
   /** UTC epoch 기준 Date (서버 UTC / 브라우저 KST 무관하게 동일한 한국 시각을 가리킴) */

@@ -1,6 +1,5 @@
 import type { DayCode, TimeSlot } from "@/types/schedule";
-
-const DAY_ORDER: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+import { DAY_ORDER } from "./format";
 
 export interface NamedParticipantAvailability {
   id?: string;

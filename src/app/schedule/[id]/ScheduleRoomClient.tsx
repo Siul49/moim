@@ -36,6 +36,14 @@ import type { CalendarEvent } from "@/types/calendar-event";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
 import { findBestFallbackSlots } from "@/lib/scheduling/fallback-slots";
 import {
+  DAY_CODE_TO_JS_DAY,
+  DAY_LABELS,
+  addDays,
+  formatHour,
+  formatSlot,
+  startOfToday,
+} from "@/lib/scheduling/format";
+import {
   buildConfirmedEventDescription,
   buildConfirmedShareText,
   buildGoogleCalendarWebUrl,
@@ -70,26 +78,6 @@ interface HostSchedule extends PublicSchedule {
   participants: HostParticipant[];
   commonSlots: TimeSlot[];
 }
-
-const DAY_LABELS: Record<DayCode, string> = {
-  MON: "월요일",
-  TUE: "화요일",
-  WED: "수요일",
-  THU: "목요일",
-  FRI: "금요일",
-  SAT: "토요일",
-  SUN: "일요일",
-};
-
-const DAY_CODE_TO_JS_DAY: Record<DayCode, number> = {
-  SUN: 0,
-  MON: 1,
-  TUE: 2,
-  WED: 3,
-  THU: 4,
-  FRI: 5,
-  SAT: 6,
-};
 
 /** 요일 코드에 가장 가까운 날짜를 붙여 표시 (예: "월요일 7/14") */
 function formatDayWithDate(dayCode: DayCode): string {
@@ -1880,30 +1868,6 @@ function HostResultPanel({
       </aside>
     </div>
   );
-}
-
-function formatSlot(slot: TimeSlot): string {
-  return `${DAY_LABELS[slot.day]} ${formatHour(slot.startHour)}-${formatHour(
-    slot.endHour,
-  )}`;
-}
-
-function formatHour(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
-}
-
-/** 오늘 0시(로컬) */
-function startOfToday(): Date {
-  const now = new Date();
-  now.setHours(0, 0, 0, 0);
-  return now;
-}
-
-/** date에 days일 더한 새 Date */
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
 }
 
 function containsSlot(container: TimeSlot, target: TimeSlot): boolean {

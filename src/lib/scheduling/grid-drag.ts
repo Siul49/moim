@@ -1,16 +1,7 @@
 import type { DayCode } from "@/types/schedule";
+import { DAY_ORDER, DAY_SHORT_LABELS } from "./format";
 
-const VALID_DAYS: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
-
-const DAY_SHORT_LABELS: Record<DayCode, string> = {
-  MON: "월",
-  TUE: "화",
-  WED: "수",
-  THU: "목",
-  FRI: "금",
-  SAT: "토",
-  SUN: "일",
-};
+const VALID_DAYS = DAY_ORDER;
 
 export type DragSelectionMode = "select" | "deselect";
 

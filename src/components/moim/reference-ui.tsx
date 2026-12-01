@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buildCalendarBoardData } from "@/lib/scheduling/calendar-board";
+import { DAY_LABELS, formatHour } from "@/lib/scheduling/format";
+import type { DayCode } from "@/types/schedule";
 import { cn } from "@/lib/utils";
 
 export type ScheduleItem = {
@@ -30,16 +32,6 @@ export type ScheduleItem = {
   candidateDays: string;
   candidateStartHour: number;
   candidateEndHour: number;
-};
-
-const CONFIRMED_DAY_LABELS: Record<string, string> = {
-  MON: "월요일",
-  TUE: "화요일",
-  WED: "수요일",
-  THU: "목요일",
-  FRI: "금요일",
-  SAT: "토요일",
-  SUN: "일요일",
 };
 
 // confirmedSlot은 {day, startHour, endHour} 형태의 요일 기반 슬롯 JSON 문자열이다.
@@ -60,9 +52,8 @@ function formatConfirmedSlot(raw: string): string | null {
     ) {
       return null;
     }
-    const dayLabel = CONFIRMED_DAY_LABELS[slot.day] ?? slot.day;
-    const pad = (hour: number) => String(hour).padStart(2, "0");
-    return `${dayLabel} ${pad(slot.startHour)}:00-${pad(slot.endHour)}:00`;
+    const dayLabel = DAY_LABELS[slot.day as DayCode] ?? slot.day;
+    return `${dayLabel} ${formatHour(slot.startHour)}-${formatHour(slot.endHour)}`;
   } catch {
     return null;
   }

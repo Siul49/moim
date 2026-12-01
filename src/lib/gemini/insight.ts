@@ -1,5 +1,6 @@
-import type { DayCode, TimeSlot } from "@/types/schedule";
+import type { TimeSlot } from "@/types/schedule";
 import type { FallbackSlotRecommendation } from "@/lib/scheduling/fallback-slots";
+import { formatSlot } from "@/lib/scheduling/format";
 
 /**
  * Gemini를 활용한 추천 일정 "자연어 맥락 요약 해설" 생성기.
@@ -11,16 +12,6 @@ import type { FallbackSlotRecommendation } from "@/lib/scheduling/fallback-slots
  * API 키가 없거나 호출에 실패하면 예외를 던지지 않고 null을 반환하며,
  * 호출측은 `buildFallbackInsightSummary`로 사실 기반 요약을 제공할 수 있다.
  */
-
-const DAY_LABELS: Record<DayCode, string> = {
-  MON: "월요일",
-  TUE: "화요일",
-  WED: "수요일",
-  THU: "목요일",
-  FRI: "금요일",
-  SAT: "토요일",
-  SUN: "일요일",
-};
 
 export interface InsightParticipant {
   name: string;
@@ -43,14 +34,6 @@ const GEMINI_ENDPOINT =
 const DEFAULT_MODEL = "gemini-2.5-flash";
 // Gemini 호출이 길어지면 결과 화면 표시가 지연되므로 짧게 끊는다.
 const REQUEST_TIMEOUT_MS = 8000;
-
-function formatHour(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
-}
-
-function formatSlot(slot: TimeSlot): string {
-  return `${DAY_LABELS[slot.day] ?? slot.day} ${formatHour(slot.startHour)}-${formatHour(slot.endHour)}`;
-}
 
 function slotHours(slot: TimeSlot): number {
   return Math.max(0, slot.endHour - slot.startHour);
