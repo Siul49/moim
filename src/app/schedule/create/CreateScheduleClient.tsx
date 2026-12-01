@@ -33,6 +33,7 @@ import { TIME_OPTIONS } from "@/lib/scheduling/time-slot";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
 import type { CalendarEvent } from "@/types/calendar-event";
 import { useGridDragSelection } from "@/hooks/useGridDragSelection";
+import type { ScheduleDraftPreset } from "@/lib/scheduling/schedule-template";
 
 const DAY_OPTIONS: { value: DayCode; label: string }[] = [
   { value: "MON", label: "월요일" },
@@ -72,14 +73,31 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
+function buildDefaultWeekdaySlots(): string[] {
+  const slots: string[] = [];
+  for (const day of ["MON", "TUE", "WED", "THU", "FRI"] as DayCode[]) {
+    for (let hour = 9; hour < 18; hour++) {
+      slots.push(`${day}-${hour}`);
+    }
+  }
+  return slots;
+}
+
 export function CreateScheduleClient({
   isLoggedIn = false,
+  initialDraft = null,
 }: {
   isLoggedIn?: boolean;
+  initialDraft?: ScheduleDraftPreset | null;
 } = {}) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [title, setTitle] = useState("");
-  const [durationMinutes, setDurationMinutes] = useState("");
+  const [title, setTitle] = useState(() => initialDraft?.title ?? "");
+  const [durationMinutes, setDurationMinutes] = useState(() =>
+    initialDraft ? String(initialDraft.durationMinutes) : "",
+  );
+  const [clonedFromTitle, setClonedFromTitle] = useState<string | null>(
+    () => initialDraft?.sourceTitle ?? null,
+  );
   const [candidateStartDate, setCandidateStartDate] = useState("");
   const [candidateEndDate, setCandidateEndDate] = useState("");
   const [responseDeadline, setResponseDeadline] = useState("");
@@ -90,16 +108,18 @@ export function CreateScheduleClient({
   const [blockBusyTimes, setBlockBusyTimes] = useState(true);
   const [busySlots, setBusySlots] = useState<string[]>([]);
 
-  const [selectedSlots, setSelectedSlots] = useState<string[]>(() => {
-    // Default to Mon-Fri 9:00 - 18:00
-    const slots: string[] = [];
-    for (const day of ["MON", "TUE", "WED", "THU", "FRI"] as DayCode[]) {
-      for (let hour = 9; hour < 18; hour++) {
-        slots.push(`${day}-${hour}`);
-      }
-    }
-    return slots;
-  });
+  const [selectedSlots, setSelectedSlots] = useState<string[]>(() =>
+    initialDraft && initialDraft.selectedSlots.length > 0
+      ? initialDraft.selectedSlots
+      : buildDefaultWeekdaySlots(),
+  );
+
+  const handleResetClonedDraft = () => {
+    setTitle("");
+    setDurationMinutes("");
+    setSelectedSlots(buildDefaultWeekdaySlots());
+    setClonedFromTitle(null);
+  };
   const [links, setLinks] = useState<{
     participant: string;
     host: string;
@@ -378,6 +398,31 @@ export function CreateScheduleClient({
           {/* Step 1: 기본 정보 입력 */}
           {step === 1 && (
             <div className="space-y-6 animate-fadeIn">
+              {clonedFromTitle ? (
+                <div
+                  data-testid="cloned-draft-banner"
+                  className="flex flex-col gap-3 rounded-2xl border border-brand-border-muted bg-brand-bg-light p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div>
+                    <p className="text-xs font-extrabold text-brand-purple">
+                      이전 모임 &apos;{clonedFromTitle}&apos; 설정을
+                      불러왔습니다.
+                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-brand-text-muted">
+                      제목·소요시간·후보 요일/시간대가 자동 채워졌습니다. 필요에
+                      맞게 수정하세요.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleResetClonedDraft}
+                    className="inline-flex h-8 shrink-0 items-center justify-center rounded-xl border border-brand-border-gray bg-white px-3 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple transition-colors"
+                  >
+                    직접 새로 작성
+                  </button>
+                </div>
+              ) : null}
+
               <label className="grid gap-3 text-sm font-bold text-brand-text-primary">
                 모임 제목
                 <input

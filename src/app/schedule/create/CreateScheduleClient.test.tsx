@@ -192,4 +192,32 @@ describe("CreateScheduleClient 복사 피드백", () => {
       screen.queryByText("3초 만에 모임 저장하고 시작하기"),
     ).not.toBeInTheDocument();
   });
+
+  it("initialDraft가 주어지면 이전 모임 설정을 폼에 채우고 초기화 버튼으로 비울 수 있다", async () => {
+    const user = userEvent.setup();
+    render(
+      <CreateScheduleClient
+        initialDraft={{
+          sourceId: "prev-1",
+          sourceTitle: "정기 회의 3차",
+          title: "정기 회의 4차",
+          durationMinutes: 90,
+          candidateDays: ["TUE", "THU"],
+          candidateStartHour: 14,
+          candidateEndHour: 17,
+          selectedSlots: ["TUE-14", "TUE-15", "TUE-16", "THU-14", "THU-15", "THU-16"],
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId("cloned-draft-banner")).toBeInTheDocument();
+    expect(screen.getByLabelText("모임 제목")).toHaveValue("정기 회의 4차");
+    expect(screen.getByLabelText("예상 소요시간")).toHaveValue(90);
+
+    await user.click(screen.getByRole("button", { name: "직접 새로 작성" }));
+
+    expect(screen.queryByTestId("cloned-draft-banner")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("모임 제목")).toHaveValue("");
+    expect(screen.getByLabelText("예상 소요시간")).toHaveValue(null);
+  });
 });
