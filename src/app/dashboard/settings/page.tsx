@@ -16,6 +16,7 @@ import {
   useInAppBrowserInfo,
 } from "@/components/moim/InAppBrowserBanner";
 import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
+import { useCalendarConnections } from "@/hooks/useCalendarConnections";
 
 /**
  * Supabase의 PostgrestError는 Error 인스턴스가 아니라 { message, ... } 객체라
@@ -47,10 +48,16 @@ export default function DashboardSettingsPage() {
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
 
-  const [hasGoogle, setHasGoogle] = useState(false);
-  const [hasICloud, setHasICloud] = useState(false);
-  const [googleEmail, setGoogleEmail] = useState("");
-  const [icloudAppleId, setIcloudAppleId] = useState("");
+  const {
+    googleConnected: hasGoogle,
+    googleEmail,
+    icloudConnected: hasICloud,
+    icloudAppleId,
+    refreshStatus,
+    connectIcloud,
+    disconnectGoogle,
+    disconnectIcloud,
+  } = useCalendarConnections({ autoLoad: false });
 
   // iCloud modal states
   const [showICloudModal, setShowICloudModal] = useState(false);
@@ -94,25 +101,14 @@ export default function DashboardSettingsPage() {
       // 캘린더 연동 상태는 쿠키 기반(/api/calendar/status)이 단일 소스다.
       // (OAuth 콜백/iCloud 연동은 쿠키에 저장하며, google_connections /
       //  icloud_connections 테이블은 연동 흐름에서 채워지지 않아 항상 미연동으로 보였음)
-      // 모임 만들기 화면(/calendar/connect)과 동일한 소스로 통일한다.
-      try {
-        const statusRes = await fetch("/api/calendar/status");
-        if (statusRes.ok) {
-          const status = await statusRes.json();
-          setHasGoogle(!!status.googleConnected);
-          setGoogleEmail(status.googleEmail || "");
-          setHasICloud(!!status.icloudConnected);
-          setIcloudAppleId(status.icloudAppleId || "");
-        }
-      } catch (err) {
-        console.error("[settings] 캘린더 연동 상태 조회 실패:", err);
-      }
+      // 모임 만들기 화면(/calendar/connect)과 동일한 훅으로 통일한다.
+      await refreshStatus();
 
       setLoading(false);
     }
 
     loadProfile();
-  }, [supabase]);
+  }, [supabase, refreshStatus]);
 
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,36 +173,24 @@ export default function DashboardSettingsPage() {
 
   const handleDisconnectGoogle = async () => {
     if (!confirm("Google Calendar 연동을 해제하시겠습니까?")) return;
-    try {
-      const response = await fetch("/api/google/disconnect", {
-        method: "POST",
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "해제 실패");
-      setHasGoogle(false);
-      setGoogleEmail("");
-      setMessage("Google Calendar 연동이 해제되었습니다. 🔌");
-      setMessageIsError(false);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "오류가 발생했습니다.");
+    const result = await disconnectGoogle();
+    if (!result.ok) {
+      alert(result.error ?? "오류가 발생했습니다.");
+      return;
     }
+    setMessage("Google Calendar 연동이 해제되었습니다. 🔌");
+    setMessageIsError(false);
   };
 
   const handleDisconnectICloud = async () => {
     if (!confirm("iCloud Calendar 연동을 해제하시겠습니까?")) return;
-    try {
-      const response = await fetch("/api/icloud/disconnect", {
-        method: "POST",
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "해제 실패");
-      setHasICloud(false);
-      setIcloudAppleId("");
-      setMessage("iCloud Calendar 연동이 해제되었습니다. 🔌");
-      setMessageIsError(false);
-    } catch (err) {
-      alert(err instanceof Error ? err.message : "오류가 발생했습니다.");
+    const result = await disconnectIcloud();
+    if (!result.ok) {
+      alert(result.error ?? "오류가 발생했습니다.");
+      return;
     }
+    setMessage("iCloud Calendar 연동이 해제되었습니다. 🔌");
+    setMessageIsError(false);
   };
 
   const handleConnectICloud = async (e: React.FormEvent) => {
@@ -214,20 +198,13 @@ export default function DashboardSettingsPage() {
     setIcloudError("");
     setIcloudConnecting(true);
     try {
-      const response = await fetch("/api/icloud/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appleId: appleIdInput,
-          appPassword: appPasswordInput,
-        }),
+      const result = await connectIcloud({
+        appleId: appleIdInput,
+        appPassword: appPasswordInput,
       });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error || "iCloud 연동에 실패했습니다.");
+      if (!result.ok) {
+        throw new Error(result.error ?? "iCloud 연동에 실패했습니다.");
       }
-      setHasICloud(true);
-      setIcloudAppleId(appleIdInput);
       setShowICloudModal(false);
       setAppleIdInput("");
       setAppPasswordInput("");

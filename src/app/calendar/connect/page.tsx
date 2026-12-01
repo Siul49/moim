@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState, useEffect } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import {
@@ -21,6 +21,7 @@ import {
   useInAppBrowserInfo,
 } from "@/components/moim/InAppBrowserBanner";
 import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
+import { useCalendarConnections } from "@/hooks/useCalendarConnections";
 import { createClient } from "@/lib/supabase/client";
 import type { TimeSlot } from "@/types/schedule";
 
@@ -32,25 +33,24 @@ export default function CalendarConnectPage() {
   const [message, setMessage] = useState("");
   const [isLoading, setIsLoading] = useState("");
 
-  const [googleConnected, setGoogleConnected] = useState(false);
-  const [googleEmail, setGoogleEmail] = useState("");
-  const [icloudConnected, setIcloudConnected] = useState(false);
-  const [icloudConnectedId, setIcloudConnectedId] = useState("");
+  const {
+    googleConnected,
+    googleEmail,
+    icloudConnected,
+    icloudAppleId: icloudConnectedId,
+    refreshStatus,
+    connectIcloud,
+    disconnectGoogle: requestDisconnectGoogle,
+    disconnectIcloud: requestDisconnectIcloud,
+  } = useCalendarConnections({ autoLoad: false });
   const [everytimeConnected, setEverytimeConnected] = useState(false);
   const [everytimeConnectedUrl, setEverytimeConnectedUrl] = useState("");
   const [highlightInApp, setHighlightInApp] = useState(false);
   const inAppBrowser = useInAppBrowserInfo();
 
-  async function loadStatus() {
+  const loadStatus = useCallback(async () => {
     try {
-      const response = await fetch("/api/calendar/status");
-      if (response.ok) {
-        const data = await response.json();
-        setGoogleConnected(data.googleConnected);
-        setGoogleEmail(data.googleEmail ?? "");
-        setIcloudConnected(data.icloudConnected);
-        setIcloudConnectedId(data.icloudAppleId ?? "");
-      }
+      await refreshStatus();
 
       // Supabase user_metadata에서 에브리타임 연동 조회
       const supabase = createClient();
@@ -68,11 +68,11 @@ export default function CalendarConnectPage() {
     } catch (err) {
       console.error("연동 상태 조회 실패:", err);
     }
-  }
+  }, [refreshStatus]);
 
   useEffect(() => {
-    loadStatus();
-  }, []);
+    void loadStatus();
+  }, [loadStatus]);
 
   async function submitEverytimeUrl(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -176,20 +176,14 @@ export default function CalendarConnectPage() {
     setMessage("");
     setIsLoading("icloud");
     try {
-      const response = await fetch("/api/icloud/connect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          appleId: icloudAppleId,
-          appPassword: icloudPassword,
-        }),
+      const result = await connectIcloud({
+        appleId: icloudAppleId,
+        appPassword: icloudPassword,
       });
-      const result = await response.json();
-      if (!response.ok) {
+      if (!result.ok) {
         throw new Error(result.error ?? "iCloud 연결에 실패했습니다.");
       }
       setMessage("iCloud 캘린더 연결을 확인했습니다.");
-      await loadStatus(); // 상태 새로고침
     } catch (caught) {
       setMessage(
         caught instanceof Error ? caught.message : "요청에 실패했습니다.",
@@ -203,15 +197,10 @@ export default function CalendarConnectPage() {
     setMessage("");
     setIsLoading("google-disconnect");
     try {
-      const response = await fetch("/api/google/disconnect", {
-        method: "POST",
-      });
-      if (!response.ok) {
-        const result = await response.json();
+      const result = await requestDisconnectGoogle();
+      if (!result.ok) {
         throw new Error(result.error ?? "연동 해제에 실패했습니다.");
       }
-      setGoogleConnected(false);
-      setGoogleEmail("");
       setMessage(
         "Google 캘린더 연동이 해제되고 모든 데이터가 안전하게 파기되었습니다.",
       );
@@ -228,15 +217,10 @@ export default function CalendarConnectPage() {
     setMessage("");
     setIsLoading("icloud-disconnect");
     try {
-      const response = await fetch("/api/icloud/disconnect", {
-        method: "POST",
-      });
-      if (!response.ok) {
-        const result = await response.json();
+      const result = await requestDisconnectIcloud();
+      if (!result.ok) {
         throw new Error(result.error ?? "연동 해제에 실패했습니다.");
       }
-      setIcloudConnected(false);
-      setIcloudConnectedId("");
       setMessage(
         "iCloud 캘린더 연동이 해제되고 모든 데이터가 안전하게 파기되었습니다.",
       );
