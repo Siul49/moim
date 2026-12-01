@@ -1,6 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/env";
+import {
+  hasMockSessionIdentity,
+  readMockSessionCookies,
+  shouldUseMockServerSession,
+} from "@/lib/supabase/mock-guard";
 
 export async function middleware(request: NextRequest) {
   const { url, anonKey } = getSupabaseConfig();
@@ -29,14 +34,10 @@ export async function middleware(request: NextRequest) {
 
   // This will refresh session if expired
   let hasSupabaseUser = false;
-  const mockUid = request.cookies.get("e2e_mock_uid")?.value;
-  const mockEmail = request.cookies.get("e2e_mock_email")?.value;
+  const mockCookies = readMockSessionCookies(request.cookies);
 
-  if (
-    process.env.E2E_TEST === "true" ||
-    (process.env.NODE_ENV === "development" && mockUid && mockEmail)
-  ) {
-    hasSupabaseUser = !!mockUid && !!mockEmail;
+  if (shouldUseMockServerSession(mockCookies)) {
+    hasSupabaseUser = hasMockSessionIdentity(mockCookies);
   } else {
     const supabaseUserRes = await supabase.auth.getUser();
     hasSupabaseUser = !!supabaseUserRes.data.user;
