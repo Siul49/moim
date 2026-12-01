@@ -1,14 +1,15 @@
 import type { DayCode, TimeSlot } from "@/types/schedule";
+import type { FallbackSlotRecommendation } from "@/lib/scheduling/fallback-slots";
 
 /**
  * Gemini를 활용한 추천 일정 "자연어 맥락 요약 해설" 생성기.
  *
- * 모임 일정 취합 결과(추천 시간 + 참여자 가용시간)를 입력받아,
- * "왜 이 시간이 좋은지"를 설명하는 친근한 한국어 한 줄 멘트를 만든다.
+ * 모임 일정 취합 결과(추천 시간 + 대안 시간 + 참여자 가용시간)를 입력받아,
+ * 1순위·차선책 비교 또는 최다 참석 대안과 불참자 조율 근거를 한국어로 안내한다.
  * 별도의 SDK 없이 Gemini REST API(generateContent)를 직접 호출한다.
  *
- * API 키가 없거나 호출에 실패하면 예외를 던지지 않고 null을 반환한다.
- * (해설은 부가 기능이므로 실패해도 핵심 결과 화면은 정상 동작해야 한다.)
+ * API 키가 없거나 호출에 실패하면 예외를 던지지 않고 null을 반환하며,
+ * 호출측은 `buildFallbackInsightSummary`로 사실 기반 요약을 제공할 수 있다.
  */
 
 const DAY_LABELS: Record<DayCode, string> = {
@@ -32,6 +33,8 @@ export interface ScheduleInsightInput {
   participantCount: number;
   /** 추천 시간(상위 순위순). 보통 commonSlots 전체 또는 상위 일부. */
   recommendedSlots: TimeSlot[];
+  /** 전원 가능 시간이 없을 때 산출된 최다 참석 대안 시간 목록. */
+  fallbackSlots?: FallbackSlotRecommendation[];
   participants: InsightParticipant[];
 }
 
@@ -49,10 +52,33 @@ function formatSlot(slot: TimeSlot): string {
   return `${DAY_LABELS[slot.day] ?? slot.day} ${formatHour(slot.startHour)}-${formatHour(slot.endHour)}`;
 }
 
-function buildPrompt(input: ScheduleInsightInput): string {
-  const slotLines = input.recommendedSlots
-    .slice(0, 3)
-    .map((slot, index) => `${index + 1}순위: ${formatSlot(slot)}`)
+function slotHours(slot: TimeSlot): number {
+  return Math.max(0, slot.endHour - slot.startHour);
+}
+
+function formatSlotWithDuration(slot: TimeSlot): string {
+  return `${formatSlot(slot)} (${slotHours(slot)}시간)`;
+}
+
+function formatAbsentNames(names: string[]): string {
+  if (names.length === 0) return "없음";
+  if (names.length <= 2) return names.join(", ");
+  return `${names.slice(0, 2).join(", ")} 외 ${names.length - 2}명`;
+}
+
+export function buildInsightPrompt(input: ScheduleInsightInput): string {
+  const recommended = input.recommendedSlots.slice(0, 3);
+  const fallbacks = (input.fallbackSlots ?? []).slice(0, 3);
+
+  const slotLines = recommended
+    .map((slot, index) => `${index + 1}순위: ${formatSlotWithDuration(slot)}`)
+    .join("\n");
+
+  const fallbackLines = fallbacks
+    .map(
+      (item, index) =>
+        `대안 ${index + 1}: ${formatSlotWithDuration(item.slot)} - ${item.availableCount}/${item.totalCount}명 가능 (불참: ${item.absentNames.join(", ") || "없음"})`,
+    )
     .join("\n");
 
   const participantLines = input.participants
@@ -62,28 +88,90 @@ function buildPrompt(input: ScheduleInsightInput): string {
     })
     .join("\n");
 
+  const hasMultipleCommon = recommended.length >= 2;
+  const hasSingleCommon = recommended.length === 1;
+  const hasFallbackOnly = recommended.length === 0 && fallbacks.length > 0;
+
+  let taskInstructions: string[];
+  if (hasMultipleCommon) {
+    taskInstructions = [
+      "아래 데이터를 바탕으로 1순위 추천 시간이 좋은 이유와 2순위 차선책과의 차이를 비교하고,",
+      "일정 조정이 필요할 때 언제 차선책을 선택하면 좋은지 설명하는 한국어 해설을 만들어줘.",
+      "- 1~2문장, 공백 포함 110자 이내, 존댓말(~입니다/~예요).",
+    ];
+  } else if (hasSingleCommon) {
+    taskInstructions = [
+      "아래 데이터를 바탕으로 전원 가능한 유일한 1순위 추천 시간이 모임 소요시간과 참여자 일정 측면에서",
+      "왜 적합한지 설명하는 한국어 해설을 만들어줘.",
+      "- 1~2문장, 공백 포함 90자 이내, 존댓말(~입니다/~예요).",
+    ];
+  } else if (hasFallbackOnly) {
+    taskInstructions = [
+      "전원 가능한 공통 시간은 아직 없지만 최다 인원이 참석 가능한 대안 시간이 도출되었어.",
+      "불참자를 최소화하는 최상위 대안 시간(2개 이상이면 차선 대안 포함)과 조율이 필요한 불참자 이름을 짚어주는 한국어 해설을 만들어줘.",
+      "- 1~2문장, 공백 포함 110자 이내, 존댓말(~입니다/~예요).",
+    ];
+  } else {
+    taskInstructions = [
+      "아래 데이터를 바탕으로 추천 시간이 왜 좋은지 설명하는 한국어 한 문장을 만들어줘.",
+      "- 1~2문장, 공백 포함 90자 이내, 존댓말(~입니다/~예요).",
+    ];
+  }
+
   return [
     "너는 모임 일정 조율 서비스의 AI 어시스턴트야.",
-    "아래 데이터를 바탕으로, 가장 추천하는 시간(1순위)이 왜 좋은지 설명하는",
-    "친근하고 직관적인 한국어 한 문장을 만들어줘.",
+    ...taskInstructions,
     "",
     "[작성 규칙]",
-    "- 정확히 한 문장, 60자 이내, 존댓말(~입니다/~예요).",
-    "- 실제 데이터에 근거할 것. 참여자 수·가용시간 겹침 등 사실만 활용하고 없는 정보(이동 동선, 날씨 등)는 지어내지 말 것.",
-    "- 자연스러우면 참여자 이름을 1~2명 언급해도 좋음.",
-    "- 따옴표나 마크다운, 이모지 없이 문장만 출력할 것.",
+    "- 실제 데이터에 근거할 것. 참여자 수·연속 시간·불참자 등 사실만 활용하고 없는 정보(이동 동선, 날씨 등)는 지어내지 말 것.",
+    "- 따옴표나 마크다운, 이모지 없이 평문으로만 출력할 것.",
     "",
-    `[모임 정보]`,
+    "[모임 정보]",
     `제목: ${input.title}`,
     `예상 소요시간: ${input.durationMinutes}분`,
     `참여자 수: ${input.participantCount}명`,
     "",
-    "[추천 시간]",
+    "[전원 가능 추천 시간]",
     slotLines || "(없음)",
+    ...(fallbackLines ? ["", "[최다 참석 대안 시간]", fallbackLines] : []),
     "",
     "[참여자별 가용시간]",
     participantLines || "(없음)",
   ].join("\n");
+}
+
+/**
+ * Gemini API 키가 없거나 호출이 실패했을 때 사실 데이터만으로 해설 문장을 생성한다.
+ */
+export function buildFallbackInsightSummary(
+  input: ScheduleInsightInput,
+): string | null {
+  const recommended = input.recommendedSlots;
+  const fallbacks = input.fallbackSlots ?? [];
+  const count = input.participantCount;
+
+  if (recommended.length >= 2) {
+    const first = recommended[0];
+    const second = recommended[1];
+    return `1순위 ${formatSlot(first)}은 ${count}명 전원이 가능(${slotHours(first)}시간)하며, 일정 조정이 필요하면 차선책으로 ${formatSlot(second)}(${slotHours(second)}시간)을 선택할 수 있습니다.`;
+  }
+
+  if (recommended.length === 1) {
+    const first = recommended[0];
+    return `${formatSlot(first)}이 ${count}명 전원이 함께 모일 수 있는 유일한 공통 시간(${slotHours(first)}시간)입니다.`;
+  }
+
+  if (fallbacks.length > 0) {
+    const best = fallbacks[0];
+    const second = fallbacks[1];
+    const absentLabel = formatAbsentNames(best.absentNames);
+    if (second) {
+      return `전원 가능 시간은 없지만 ${formatSlot(best.slot)}에 ${best.totalCount}명 중 ${best.availableCount}명이 참석할 수 있습니다(불참: ${absentLabel}). 대안으로 ${formatSlot(second.slot)}(${second.availableCount}명 가능)도 검토할 수 있습니다.`;
+    }
+    return `전원 가능 시간은 없지만 ${formatSlot(best.slot)}이 ${best.totalCount}명 중 ${best.availableCount}명으로 불참자가 가장 적습니다(${absentLabel} 일정 조율 필요).`;
+  }
+
+  return null;
 }
 
 interface GeminiResponse {
@@ -109,7 +197,9 @@ export async function generateScheduleInsight(
 ): Promise<string | null> {
   // 대시보드에 붙여넣을 때 끝에 개행/공백이 섞이면 인증이 깨지므로 다듬는다.
   const apiKey = (deps.apiKey ?? process.env.GEMINI_API_KEY)?.trim();
-  if (!apiKey || input.recommendedSlots.length === 0) {
+  const hasAnyRecommendation =
+    input.recommendedSlots.length > 0 || (input.fallbackSlots?.length ?? 0) > 0;
+  if (!apiKey || !hasAnyRecommendation) {
     return null;
   }
 
@@ -128,10 +218,10 @@ export async function generateScheduleInsight(
           "x-goog-api-key": apiKey,
         },
         body: JSON.stringify({
-          contents: [{ parts: [{ text: buildPrompt(input) }] }],
+          contents: [{ parts: [{ text: buildInsightPrompt(input) }] }],
           generationConfig: {
             temperature: 0.7,
-            maxOutputTokens: 256,
+            maxOutputTokens: 320,
             // gemini-2.5+ 계열은 thinking에 출력 토큰을 소비해 한 줄 해설이 잘린다.
             // 단순 요약이라 추론이 불필요하므로 thinking을 꺼 문장이 온전히 나오게 한다.
             thinkingConfig: { thinkingBudget: 0 },
