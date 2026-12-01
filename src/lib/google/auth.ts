@@ -1,3 +1,4 @@
+import { randomBytes, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 import type { GoogleTokens } from "@/types/google-calendar";
 
@@ -23,6 +24,98 @@ const TOKEN_COOKIE_NAME = "google_tokens";
  */
 export const GOOGLE_OAUTH_ORIGIN_COOKIE = "google_oauth_origin";
 export const GOOGLE_OAUTH_ORIGIN_MAX_AGE = 600; // 10분
+export const GOOGLE_OAUTH_STATE_COOKIE = "google_oauth_state";
+export const GOOGLE_OAUTH_STATE_MAX_AGE = 600; // 10분
+
+/**
+ * CSRF 방어를 위한 암호학적 랜덤 Google OAuth state 값을 생성한다.
+ */
+export function createGoogleOAuthState(): string {
+  return randomBytes(32).toString("base64url");
+}
+
+/**
+ * 콜백으로 전달된 state와 쿠키에 저장된 state가 일치하는지 상수 시간으로 비교한다.
+ */
+export function isMatchingOAuthState(
+  received: string | null | undefined,
+  expected: string | null | undefined,
+): boolean {
+  if (!received || !expected) return false;
+  const receivedBuf = Buffer.from(received, "utf8");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  if (receivedBuf.length !== expectedBuf.length) {
+    return false;
+  }
+  return timingSafeEqual(receivedBuf, expectedBuf);
+}
+
+/**
+ * 쿠키에 저장된 origin이 신뢰할 수 있는 자체 오리진인지 검증하고 안전한 origin을 반환한다.
+ * 외부 도메인·경로/자격증명 주입·프로토콜 다운그레이드는 모두 requestOrigin으로 폴백해 차단한다.
+ */
+export function resolveSafeGoogleOAuthOrigin(
+  savedOrigin: string | null | undefined,
+  requestOrigin: string,
+  envBaseUrl?: string,
+): string {
+  let requestUrl: URL;
+  try {
+    requestUrl = new URL(requestOrigin);
+  } catch {
+    return requestOrigin;
+  }
+
+  if (!savedOrigin) {
+    return requestUrl.origin;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(savedOrigin);
+  } catch {
+    return requestUrl.origin;
+  }
+
+  const isHttpScheme =
+    parsed.protocol === "http:" || parsed.protocol === "https:";
+  if (!isHttpScheme || parsed.origin !== savedOrigin) {
+    return requestUrl.origin;
+  }
+
+  if (parsed.origin === requestUrl.origin) {
+    return parsed.origin;
+  }
+
+  if (envBaseUrl) {
+    try {
+      const envUrl = new URL(envBaseUrl);
+      const isEnvHttp =
+        envUrl.protocol === "http:" || envUrl.protocol === "https:";
+      if (isEnvHttp && parsed.origin === envUrl.origin) {
+        return parsed.origin;
+      }
+    } catch {
+      // 잘못된 환경변수 URL 무시
+    }
+  }
+
+  const isSameSchemeAndPort =
+    parsed.protocol === requestUrl.protocol && parsed.port === requestUrl.port;
+  if (isSameSchemeAndPort && isWwwApexPair(parsed.hostname, requestUrl.hostname)) {
+    return parsed.origin;
+  }
+
+  return requestUrl.origin;
+}
+
+function isWwwApexPair(hostA: string, hostB: string): boolean {
+  const a = hostA.toLowerCase();
+  const b = hostB.toLowerCase();
+  if (a === `www.${b}` && b.includes(".")) return true;
+  if (b === `www.${a}` && a.includes(".")) return true;
+  return false;
+}
 
 function getClientId(): string {
   const id = process.env.GOOGLE_CALENDAR_CLIENT_ID;
