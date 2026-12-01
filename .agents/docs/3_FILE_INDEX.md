@@ -19,15 +19,15 @@
 | `src/app/page.tsx` | `/` 랜딩 페이지 |
 | `src/app/(auth)/*` | 로그인, 회원가입, 추가정보, 비밀번호 재설정 |
 | `src/app/schedule/create/` | 호스트 모임 생성 페이지 및 `CreateScheduleClient` |
-| `src/app/schedule/[id]/` | 참여자 입력·히트맵·결과 페이지 및 `ScheduleRoomClient` |
+| `src/app/schedule/[id]/` | 참여자 입력·히트맵·결과 페이지(`ScheduleRoomClient`) 및 `_components/` 패널·결과 뷰 |
 | `src/app/dashboard/*` | 로그인 사용자 대시보드, 내 모임 관리, 설정 |
 | `src/app/calendar/connect/` | 외부 캘린더 연동 관리 페이지 |
 | `src/app/api/schedules/*` | 모임 CRUD, 가용시간 제출, Gemini AI 해설, 확정 `.ics` 다운로드 API |
 | `src/app/api/og/*` | 카카오톡·SNS 공유용 동적 OG 이미지 (`default`, `schedule/[id]`) |
 | `src/app/api/{google,icloud,naver,everytime,calendar}/*` | 외부 캘린더·시간표 연동 API |
-| `src/components/moim/InAppBrowserBanner.tsx` | 카카오톡·SNS 인앱 브라우저 감지 및 외부 브라우저 전환 배너 |
+| `src/components/moim/*` | 공용 UI 모듈(`MoimTopBar`, `MoimPrimitives`, `SchedulerPreview`, `CalendarBoard`, `HeatmapGrid`, `ProviderGlyph`, `InAppBrowserBanner`, `reference-ui.tsx` 호환 배럴) |
 | `src/features/{auth,schedules}/*` | Zod 입력 검증 스키마 |
-| `src/hooks/*` | 타임 그리드 드래그(`useGridDragSelection.ts`), 클립보드 복사 피드백(`useCopyFeedback.ts`) 공용 훅 |
+| `src/hooks/*` | 타임 그리드 드래그(`useGridDragSelection.ts`), 클립보드 복사 피드백(`useCopyFeedback.ts`), 캘린더 연동(`useCalendarConnections.ts`) 공용 훅 |
 | `src/lib/browser/*` | 인앱 브라우저 판별·외부 전환 딥링크(`in-app-browser.ts`), 클립보드 복사(`clipboard.ts`) |
 | `src/lib/og/*` | 동적 OG 메타데이터·캐시 키·Pretendard 폰트 로더·카드 템플릿 |
 | `src/lib/scheduling/*` | 가용시간 교집합, 대안 시간 산출(`fallback-slots.ts`), 공통 포맷(`format.ts`), 바쁨 블록 변환, 빈 시간 계산, 직사각형 드래그(`grid-drag.ts`), 확정 캘린더(`confirmed-calendar.ts`), 복제 템플릿(`schedule-template.ts`), `.ics` 파싱 |
