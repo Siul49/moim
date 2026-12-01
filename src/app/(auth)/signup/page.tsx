@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { AuthProviderGlyph } from "@/components/moim/auth-social";
@@ -9,6 +9,7 @@ import {
   useInAppBrowserInfo,
 } from "@/components/moim/InAppBrowserBanner";
 import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
+import { readSafeRedirectFromSearch } from "@/lib/auth/safe-redirect";
 import { TermsModal, TermsKey } from "@/components/moim/TermsModal";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -35,6 +36,13 @@ export default function SignupPage() {
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [activeTermsKey, setActiveTermsKey] = useState<TermsKey | null>(null);
   const [highlightInApp, setHighlightInApp] = useState(false);
+  const [redirectUrl, setRedirectUrl] = useState("/dashboard");
+
+  useEffect(() => {
+    setRedirectUrl(
+      readSafeRedirectFromSearch(window.location.search, "/dashboard"),
+    );
+  }, []);
   const [touched, setTouched] = useState({
     email: false,
     phoneNumber: false,
@@ -129,35 +137,20 @@ export default function SignupPage() {
               이제 캘린더를 연동하거나 바로 모임을 만들 수 있습니다.
             </p>
             <div className="mt-8 grid gap-3">
-              {(() => {
-                const redirectUrl = "/dashboard";
-                if (redirectUrl) {
-                  return (
-                    <Link
-                      href={redirectUrl}
-                      className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple font-bold text-white transition-all hover:scale-[1.02]"
-                    >
-                      모임 저장 완료 (대시보드로 이동)
-                    </Link>
-                  );
-                }
-                return (
-                  <>
-                    <Link
-                      href="/calendar/connect"
-                      className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple-light font-bold text-white"
-                    >
-                      캘린더 연동하기
-                    </Link>
-                    <Link
-                      href="/schedule/create"
-                      className="inline-flex h-12 items-center justify-center rounded-xl border border-brand-border-muted font-bold text-brand-purple"
-                    >
-                      모임 만들기
-                    </Link>
-                  </>
-                );
-              })()}
+              <Link
+                href={redirectUrl}
+                className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple font-bold text-white transition-all hover:scale-[1.02]"
+              >
+                {redirectUrl === "/dashboard"
+                  ? "대시보드로 이동"
+                  : "이전 화면으로 계속하기"}
+              </Link>
+              <Link
+                href="/calendar/connect"
+                className="inline-flex h-12 items-center justify-center rounded-xl border border-brand-border-muted font-bold text-brand-purple hover:bg-brand-bg-light"
+              >
+                캘린더 연동하기
+              </Link>
             </div>
           </div>
         ) : (
@@ -348,7 +341,10 @@ function SocialButton({
     }
 
     const supabase = createClient();
-    const next = "/dashboard";
+    const next = readSafeRedirectFromSearch(
+      window.location.search,
+      "/dashboard",
+    );
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,

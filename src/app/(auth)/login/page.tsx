@@ -9,6 +9,7 @@ import {
   useInAppBrowserInfo,
 } from "@/components/moim/InAppBrowserBanner";
 import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
+import { readSafeRedirectFromSearch } from "@/lib/auth/safe-redirect";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -51,10 +52,10 @@ export default function LoginPage() {
         throw new Error(result.message ?? "로그인에 실패했습니다.");
       }
 
-      // Webkit/Safari 쿠키 디스크 동기화 대기 시간 부여
-      await new Promise((resolve) => setTimeout(resolve, 2000));
-
-      const redirectUrl = "/dashboard";
+      const redirectUrl = readSafeRedirectFromSearch(
+        window.location.search,
+        "/dashboard",
+      );
       window.location.href = redirectUrl;
     } catch (caught) {
       setMessage(
@@ -75,7 +76,10 @@ export default function LoginPage() {
     }
 
     const supabase = createClient();
-    const next = "/dashboard";
+    const next = readSafeRedirectFromSearch(
+      window.location.search,
+      "/dashboard",
+    );
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,
