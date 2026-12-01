@@ -206,6 +206,42 @@ export function buildConfirmedShareText({
 }
 
 /**
+ * 호스트가 미응답 참여자에게 카카오톡 단톡방 등으로 바로 붙여넣어 공유할 수 있는
+ * 리마인드 안내 문구를 생성한다.
+ */
+export function buildReminderShareText({
+  title,
+  participantCount,
+  candidateDays,
+  candidateStartHour,
+  candidateEndHour,
+  scheduleUrl,
+}: {
+  title: string;
+  participantCount: number;
+  candidateDays: readonly DayCode[];
+  candidateStartHour: number;
+  candidateEndHour: number;
+  scheduleUrl: string;
+}): string {
+  const daysText =
+    candidateDays.length > 0
+      ? candidateDays.map((day) => DAY_SHORT_LABELS[day]).join("·")
+      : "요일 협의";
+  const statusText =
+    participantCount > 0
+      ? `현재 ${participantCount}명 응답 완료`
+      : "아직 응답 대기 중";
+
+  return [
+    `[일정 조율 리마인드] ${title}`,
+    `• 후보 시간: ${daysText} ${pad2(candidateStartHour)}:00~${pad2(candidateEndHour)}:00 (${statusText})`,
+    `• 아직 입력 전이라면 로그인 없이 30초 만에 가능한 시간을 선택해 주세요!`,
+    scheduleUrl,
+  ].join("\n");
+}
+
+/**
  * 한글 모임 제목도 모든 브라우저(iOS Safari/Android Chrome/Desktop)에서
  * 깨지지 않도록 RFC 5987 Content-Disposition 헤더 값을 생성한다.
  */

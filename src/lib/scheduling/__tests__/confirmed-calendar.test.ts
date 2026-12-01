@@ -4,6 +4,7 @@ import {
   buildConfirmedShareText,
   buildGoogleCalendarWebUrl,
   buildIcsContentDisposition,
+  buildReminderShareText,
   formatConfirmedDateLabel,
   formatKstIsoDateTime,
   resolveConfirmedOccurrence,
@@ -112,5 +113,17 @@ describe("buildConfirmedShareText & buildIcsContentDisposition", () => {
       participantNames: ["민지"],
     });
     expect(desc).toContain("참여자 (1명): 민지");
+
+    const reminder = buildReminderShareText({
+      title: "캡스톤 회의",
+      participantCount: 3,
+      candidateDays: ["MON", "WED", "FRI"],
+      candidateStartHour: 10,
+      candidateEndHour: 18,
+      scheduleUrl: "https://moim.kr/schedule/abc",
+    });
+    expect(reminder).toContain("[일정 조율 리마인드] 캡스톤 회의");
+    expect(reminder).toContain("월·수·금 10:00~18:00 (현재 3명 응답 완료)");
+    expect(reminder).toContain("https://moim.kr/schedule/abc");
   });
 });

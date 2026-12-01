@@ -17,7 +17,6 @@ import {
   FileUp,
   MessageCircle,
   Users,
-  X,
   Loader2,
   Sparkles,
 } from "lucide-react";
@@ -37,6 +36,7 @@ import {
   buildConfirmedEventDescription,
   buildConfirmedShareText,
   buildGoogleCalendarWebUrl,
+  buildReminderShareText,
   formatConfirmedDateLabel,
   formatKstIsoDateTime,
   resolveConfirmedOccurrence,
@@ -123,7 +123,6 @@ export function ScheduleRoomClient({
   const [importMode, setImportMode] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showPremiumModal, setShowPremiumModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [submittedName, setSubmittedName] = useState("");
   const [isLoggedIn, setIsLoggedIn] = useState(false);
@@ -599,8 +598,8 @@ export function ScheduleRoomClient({
                 />
               </div>
               <div className="mt-6 rounded-2xl bg-brand-bg-light p-4 text-xs font-semibold leading-relaxed text-brand-text-muted border border-brand-border-muted">
-                가능한 시간을 마우스로 드래그하여 간편하게 알려주세요. 호스트가
-                전원 겹치는 최적의 시간을 찾아냅니다.
+                가능한 시간을 터치나 마우스로 드래그하여 간편하게 알려주세요.
+                호스트가 전원 겹치는 최적의 시간을 찾아냅니다.
               </div>
             </div>
 
@@ -611,12 +610,21 @@ export function ScheduleRoomClient({
               onUrlChange={setEverytimeUrl}
               onUrlSubmit={importEverytimeUrl}
               onFileChange={importEverytimeFile}
-              onConnectCalendarClick={() => setShowPremiumModal(true)}
             />
           </aside>
 
           {schedule.status === "confirmed" && schedule.confirmedSlot ? (
-            <ConfirmedGuestPanel slot={schedule.confirmedSlot} />
+            <ConfirmedGuestPanel
+              scheduleId={schedule.id}
+              title={schedule.title}
+              slot={schedule.confirmedSlot}
+              onOpenResult={() => {
+                setForceResultView(true);
+                if (typeof window !== "undefined") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+            />
           ) : submitted ? (
             <SubmissionDonePanel
               name={submittedName}
@@ -804,7 +812,7 @@ export function ScheduleRoomClient({
                     {status}
                   </p>
 
-                  {/* BM Nudge 3: 참여 완료 후 단체/동아리용 스페이스 홍보 배너 */}
+                  {/* 계정 연동 및 대시보드 관리 안내 */}
                   <div className="rounded-2xl border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-5 text-left shadow-sm">
                     <div className="flex gap-3">
                       <span className="text-xl">👥</span>
@@ -813,16 +821,15 @@ export function ScheduleRoomClient({
                           매주 모임 잡느라 스트레스 받으시나요?
                         </p>
                         <p className="mt-1 text-xs font-semibold leading-relaxed text-brand-text-muted">
-                          조별과제, 동아리 부원 20명의 캘린더를 상시 동기화해
-                          실시간 빈 시간을 모아보세요. 비가입자 초대 없이 즉시
-                          확정 가능한 스페이스 오픈!
+                          계정을 만들고 Google·Apple·에브리타임을 한 번만 연동해
+                          두면 다음 모임에서는 빈 시간이 자동으로 채워집니다.
                         </p>
                         <div className="mt-4 flex gap-2">
                           <Link
-                            href="/signup?redirect=/workspace"
-                            className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple-light px-4.5 text-xs font-bold text-white hover:bg-brand-purple transition-all hover:scale-[1.02] shadow-sm"
+                            href="/signup?redirect=/dashboard"
+                            className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple-light px-4.5 text-xs font-bold text-white hover:bg-brand-purple transition-all hover:scale-[1.02] shadow-sm no-underline"
                           >
-                            동아리 스페이스 개설하기 (14일 무료)
+                            무료로 캘린더 자동 연동하기
                           </Link>
                         </div>
                       </div>
@@ -846,54 +853,6 @@ export function ScheduleRoomClient({
           )}
         </section>
       ) : null}
-
-      {/* BM Nudge 2: Premium 업그레이드 유도 모달 */}
-      {showPremiumModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md rounded-[2.5rem] border border-brand-border-muted bg-white p-8 shadow-premium-lg text-center relative animate-scaleIn">
-            <button
-              type="button"
-              onClick={() => setShowPremiumModal(false)}
-              className="absolute right-6 top-6 rounded-full p-1.5 text-brand-text-light hover:bg-brand-bg-muted hover:text-brand-text-primary transition-colors"
-              aria-label="닫기"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand-bg-muted text-2xl text-brand-purple shadow-inner mb-6">
-              👑
-            </span>
-            <h3 className="text-2xl font-extrabold text-brand-text-primary">
-              MOIM Premium
-            </h3>
-            <p className="mt-3 text-sm font-semibold leading-relaxed text-brand-text-muted">
-              두 개 이상의 외부 캘린더(구글 + Apple)를 동시 연동하여 실시간으로
-              빈 시간을 중복 분석하려면 프리미엄 가입이 필요합니다.
-            </p>
-            <div className="my-6 rounded-2xl bg-brand-bg-light p-4 text-xs font-bold text-brand-purple border border-brand-border-muted">
-              첫 달 900원 (이후 월 2,900원) · 광고 완전 제거
-            </div>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                onClick={() => setShowPremiumModal(false)}
-                className="flex-1 h-12 rounded-xl border border-brand-border-muted text-sm font-bold text-brand-purple hover:bg-brand-bg-light transition-all"
-              >
-                다음에 할게요
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  alert("데모 결제가 완수되었습니다!");
-                  setShowPremiumModal(false);
-                }}
-                className="flex-1 h-12 rounded-xl bg-gradient-to-r from-brand-purple-light to-brand-purple text-sm font-bold text-white shadow-md hover:opacity-90 transition-all hover:scale-[1.02]"
-              >
-                지금 업그레이드
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* 시간표 이미지/ICS 업로드 분석 상태 (시안 18 기반) */}
       {(importMode === "image" || importMode === "file") && (
@@ -968,7 +927,6 @@ function QuickImportPanel({
   onUrlChange,
   onUrlSubmit,
   onFileChange,
-  onConnectCalendarClick,
 }: {
   everytimeUrl: string;
   importMessage: string;
@@ -976,7 +934,6 @@ function QuickImportPanel({
   onUrlChange: (value: string) => void;
   onUrlSubmit: (event: FormEvent<HTMLFormElement>) => void;
   onFileChange: (file: File | null) => void;
-  onConnectCalendarClick: () => void;
 }) {
   return (
     <div className="mt-6 grid gap-3 rounded-[1.5rem] border border-brand-border-muted bg-white p-5 shadow-sm">
@@ -1025,13 +982,12 @@ function QuickImportPanel({
           {importMessage}
         </p>
       ) : null}
-      <button
-        type="button"
-        onClick={onConnectCalendarClick}
+      <Link
+        href="/calendar/connect"
         className="text-center text-sm font-bold text-brand-purple-light hover:underline"
       >
         캘린더 연동 화면 보기
-      </button>
+      </Link>
     </div>
   );
 }
@@ -1047,16 +1003,67 @@ function InviteMetric({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ConfirmedGuestPanel({ slot }: { slot: TimeSlot }) {
+function ConfirmedGuestPanel({
+  scheduleId,
+  title,
+  slot,
+  onOpenResult,
+}: {
+  scheduleId: string;
+  title: string;
+  slot: TimeSlot;
+  onOpenResult: () => void;
+}) {
+  const canonicalUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/schedule/${encodeURIComponent(scheduleId)}`
+      : `/schedule/${encodeURIComponent(scheduleId)}`;
+
   return (
-    <section className="grid h-fit gap-4 rounded-[2rem] border border-green-100 bg-green-50/70 p-8 text-green-800 shadow-[0_24px_70px_rgba(95,82,130,0.10)]">
-      <CheckCircle2 className="h-10 w-10" />
+    <section className="grid h-fit gap-5 rounded-[2rem] border border-green-100 bg-green-50/70 p-8 text-green-900 shadow-[0_24px_70px_rgba(95,82,130,0.10)]">
+      <CheckCircle2 className="h-10 w-10 text-green-700" />
       <div>
-        <p className="text-sm font-extrabold">CONFIRMED</p>
+        <p className="text-sm font-extrabold text-green-700">CONFIRMED</p>
         <h2 className="mt-2 text-3xl font-extrabold tracking-normal">
           일정이 확정되었습니다
         </h2>
-        <p className="mt-3 text-lg font-bold">{formatSlot(slot)}</p>
+        <p className="mt-3 text-xl font-black">
+          {formatConfirmedDateLabel(slot)}
+        </p>
+        <p className="mt-1 text-xs font-semibold text-green-800/80">
+          {formatSlot(slot)}
+        </p>
+      </div>
+      <div className="grid gap-2.5 pt-2">
+        <a
+          href={buildGoogleCalendarWebUrl({
+            title,
+            slot,
+            scheduleUrl: canonicalUrl,
+          })}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-green-200 bg-white text-sm font-bold text-green-900 hover:bg-green-100/50 transition-all no-underline shadow-sm"
+        >
+          <ExternalLink className="h-4 w-4 text-green-700" />
+          Google 캘린더 웹으로 추가
+        </a>
+        <a
+          href={`/api/schedules/${encodeURIComponent(scheduleId)}/ics`}
+          download
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-green-800 text-sm font-bold text-white hover:bg-green-900 transition-all no-underline shadow-sm"
+        >
+          <Download className="h-4 w-4" />
+          Apple · Outlook 캘린더 (.ics)
+        </a>
+        <button
+          type="button"
+          onClick={onOpenResult}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-green-200 bg-white/70 text-sm font-bold text-green-900 hover:bg-white transition-all"
+        >
+          <CalendarClock className="h-4 w-4" />
+          전체 결과 화면 보기
+        </button>
       </div>
     </section>
   );
@@ -1139,16 +1146,27 @@ function SubmissionDonePanel({
               </p>
               <p className="mt-1.5 text-xs font-semibold leading-relaxed text-brand-text-muted">
                 지금 간편 가입하고 내 캘린더를 연동해 두면, 다음 모임에는
-                시간표나 번거로운 일정 업로드 과정 없이 **1초 만에** 가능한
-                시간대를 불러와 제출할 수 있습니다!
+                시간표나 번거로운 일정 업로드 과정 없이{" "}
+                <strong className="font-extrabold text-brand-purple">
+                  1초 만에
+                </strong>{" "}
+                가능한 시간대를 불러와 제출할 수 있습니다!
               </p>
-              <div className="mt-5">
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row">
                 <Link
                   href="/signup?redirect=/dashboard"
-                  className="inline-flex h-10 items-center justify-center rounded-xl bg-gradient-to-r from-brand-purple-light to-brand-purple px-6 text-xs font-bold text-white hover:opacity-95 transition-all hover:scale-[1.02] shadow-md hover:shadow-brand-purple-ring/30 no-underline active:scale-95"
+                  className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-brand-purple-light to-brand-purple px-5 text-xs font-bold text-white hover:opacity-95 transition-all hover:scale-[1.02] shadow-md hover:shadow-brand-purple-ring/30 no-underline active:scale-95"
                 >
                   3초 간편 소셜 회원가입 🚀
                 </Link>
+                <button
+                  type="button"
+                  onClick={onOpenResult}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl border border-brand-purple-light bg-white px-5 text-xs font-bold text-brand-purple hover:bg-brand-bg-light transition-all hover:scale-[1.02] shadow-sm active:scale-95"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  결과 화면 열기
+                </button>
               </div>
             </div>
           </div>
@@ -1222,6 +1240,7 @@ function HostResultPanel({
   const [googleEventLink, setGoogleEventLink] = useState<string | null>(null);
   const [calendarRegisterMessage, setCalendarRegisterMessage] = useState("");
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [copiedReminder, setCopiedReminder] = useState(false);
 
   // 확정된 화면에서 연동 캘린더 원클릭 등록 버튼을 제공하기 위해 연동 상태를 확인한다.
   useEffect(() => {
@@ -1368,6 +1387,43 @@ function HostResultPanel({
     };
   }, [schedule.id, insightKey]);
 
+  async function copyReminderMessage() {
+    const text = buildReminderShareText({
+      title: schedule.title,
+      participantCount: schedule.participantCount,
+      candidateDays: schedule.candidateDays,
+      candidateStartHour: schedule.candidateStartHour,
+      candidateEndHour: schedule.candidateEndHour,
+      scheduleUrl: canonicalScheduleUrl,
+    });
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedReminder(true);
+        setTimeout(() => setCopiedReminder(false), 2000);
+        return;
+      }
+    } catch {
+      // 폴백
+    }
+    try {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(textarea);
+      if (ok) {
+        setCopiedReminder(true);
+        setTimeout(() => setCopiedReminder(false), 2000);
+      }
+    } catch {
+      // 복사 불가 환경 무시
+    }
+  }
+
   const heatmapRows = useMemo(() => {
     const r = [];
     for (
@@ -1472,47 +1528,18 @@ function HostResultPanel({
     <div className="grid gap-8 lg:grid-cols-[1fr_340px]">
       <section className="grid gap-6 rounded-[2rem] border border-brand-border-muted bg-white p-6 shadow-premium-lg sm:p-8">
         {schedule.status === "confirmed" && schedule.confirmedSlot ? (
-          <div className="grid gap-4 animate-fadeIn">
-            <div className="rounded-[1.5rem] bg-green-50/70 p-5 text-green-800 border border-green-100 shadow-sm">
-              <p className="text-lg font-extrabold flex items-center gap-2">
-                <CheckCircle2 className="h-5 w-5 text-green-800" />
-                시간이 확정되었습니다
-              </p>
-              <p className="mt-2 font-black text-2xl">
-                {formatConfirmedDateLabel(schedule.confirmedSlot)}
-              </p>
-              <p className="mt-1 text-xs font-semibold text-green-700/90">
-                {formatSlot(schedule.confirmedSlot)} · 참여{" "}
-                {schedule.participants.length}명
-              </p>
-            </div>
-
-            {/* BM Nudge 4: 일정 확정 후 모임 공간 제휴 광고 배너 */}
-            <div className="rounded-2xl border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-5 shadow-premium text-left">
-              <div className="flex gap-3">
-                <span className="text-xl">📍</span>
-                <div>
-                  <p className="font-extrabold text-brand-purple text-sm sm:text-base">
-                    모임 장소가 필요하신가요?
-                  </p>
-                  <p className="mt-1 text-xs font-semibold leading-relaxed text-brand-text-muted">
-                    확정된 일정에 맞춰 모임 장소 근처의 제휴 스터디룸 및 카페
-                    공간을 예약하고 2시간 무료 연장 혜택을 받으세요!
-                  </p>
-                  <div className="mt-4">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        alert("제휴 스터디룸 예약 페이지로 이동합니다. (데모)")
-                      }
-                      className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple-light px-4 text-xs font-bold text-white hover:bg-brand-purple transition-all hover:scale-[1.02] shadow-sm"
-                    >
-                      제휴 공간 혜택 보기
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <div className="rounded-[1.5rem] bg-green-50/70 p-5 text-green-800 border border-green-100 shadow-sm animate-fadeIn">
+            <p className="text-lg font-extrabold flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-green-800" />
+              시간이 확정되었습니다
+            </p>
+            <p className="mt-2 font-black text-2xl">
+              {formatConfirmedDateLabel(schedule.confirmedSlot)}
+            </p>
+            <p className="mt-1 text-xs font-semibold text-green-700/90">
+              {formatSlot(schedule.confirmedSlot)} · 참여{" "}
+              {schedule.participants.length}명
+            </p>
           </div>
         ) : null}
 
@@ -1654,18 +1681,28 @@ function HostResultPanel({
           </ul>
         </section>
 
-        {canManage ? (
+        {canManage && schedule.status === "open" ? (
           <button
             type="button"
-            onClick={() =>
-              alert(
-                "미응답 멤버들에게 카카오톡 리마인더를 전송했습니다! (데모)",
-              )
-            }
-            className="inline-flex h-14 items-center justify-center gap-2 rounded-[1.25rem] bg-[#fee500] text-base font-extrabold text-[#191919] hover:bg-[#ebd200] transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm cursor-pointer"
+            onClick={copyReminderMessage}
+            className={cn(
+              "inline-flex h-14 items-center justify-center gap-2 rounded-[1.25rem] text-base font-extrabold transition-all hover:scale-[1.02] active:scale-[0.98] shadow-sm cursor-pointer",
+              copiedReminder
+                ? "bg-[#e7f8ee] text-[#1f9254]"
+                : "bg-[#fee500] text-[#191919] hover:bg-[#ebd200]",
+            )}
           >
-            <MessageCircle className="h-5 w-5" />
-            미응답자에게 카톡 알림 보내기
+            {copiedReminder ? (
+              <>
+                <Check className="h-5 w-5" />
+                단톡방 리마인드 문구 복사됨
+              </>
+            ) : (
+              <>
+                <MessageCircle className="h-5 w-5" />
+                미응답자 카톡 리마인드 복사
+              </>
+            )}
           </button>
         ) : null}
 
