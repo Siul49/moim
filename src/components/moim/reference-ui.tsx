@@ -15,6 +15,7 @@ import {
   Menu,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { buildCalendarBoardData } from "@/lib/scheduling/calendar-board";
 import { cn } from "@/lib/utils";
 
 export type ScheduleItem = {
@@ -519,13 +520,13 @@ export function SchedulerPreview({
               <p className="text-2xl font-extrabold text-brand-purple">
                 {schedules.filter((s) => s.status === "confirmed").length}
               </p>
-              <p className="text-sm text-brand-text-muted">참여 중인 모임</p>
+              <p className="text-sm text-brand-text-muted">확정된 모임</p>
             </div>
             <div>
               <p className="text-2xl font-extrabold text-brand-text-primary">
                 {schedules.filter((s) => s.status !== "confirmed").length}
               </p>
-              <p className="text-sm text-brand-text-muted">대기 중인 일정</p>
+              <p className="text-sm text-brand-text-muted">조율 중인 모임</p>
             </div>
           </div>
         </div>
@@ -564,59 +565,7 @@ export function CalendarBoard({
     return `${month}/${date} (${day})`;
   });
 
-  const blocks: {
-    title: string;
-    time: string;
-    column: number;
-    row: number;
-    span: number;
-    colorClass: string;
-  }[] = [];
-  schedules.forEach((s) => {
-    if (s.confirmedSlot) {
-      const slotDate = new Date(s.confirmedSlot);
-      const dayIndex = days.findIndex(
-        (d) =>
-          d.getFullYear() === slotDate.getFullYear() &&
-          d.getMonth() === slotDate.getMonth() &&
-          d.getDate() === slotDate.getDate(),
-      );
-      if (dayIndex !== -1) {
-        const startHour = slotDate.getHours() + slotDate.getMinutes() / 60;
-        blocks.push({
-          title: s.title,
-          time: `${slotDate.getHours().toString().padStart(2, "0")}:${slotDate.getMinutes().toString().padStart(2, "0")} 확정`,
-          column: dayIndex,
-          row: startHour - 9,
-          span: s.durationMinutes / 60,
-          colorClass:
-            "bg-brand-purple-light text-white border-l-brand-purple-light shadow-sm",
-        });
-      }
-    } else if (s.candidateDays) {
-      const candidateDates = s.candidateDays.split(",");
-      candidateDates.forEach((dateStr: string) => {
-        const slotDate = new Date(dateStr);
-        const dayIndex = days.findIndex(
-          (d) =>
-            d.getFullYear() === slotDate.getFullYear() &&
-            d.getMonth() === slotDate.getMonth() &&
-            d.getDate() === slotDate.getDate(),
-        );
-        if (dayIndex !== -1) {
-          blocks.push({
-            title: s.title,
-            time: "조율 중",
-            column: dayIndex,
-            row: s.candidateStartHour - 9,
-            span: s.candidateEndHour - s.candidateStartHour,
-            colorClass:
-              "bg-brand-bg-muted text-brand-text-primary border-l-brand-text-light border-dashed opacity-80",
-          });
-        }
-      });
-    }
-  });
+  const boardData = buildCalendarBoardData(days, schedules);
 
   return (
     <div>
@@ -642,53 +591,56 @@ export function CalendarBoard({
                 {day}
               </div>
             ))}
-            {[
-              "09:00",
-              "10:00",
-              "11:00",
-              "12:00",
-              "13:00",
-              "14:00",
-              "15:00",
-              "16:00",
-              "17:00",
-            ].map((time) => (
-              <div key={time} className="contents">
-                <div className="flex h-20 items-center justify-center border-r border-b border-brand-border-muted px-2 text-xs font-semibold text-brand-text-light bg-brand-bg-light/20">
-                  {time}
+            {boardData.hours.map((hour) => {
+              const time = `${String(hour).padStart(2, "0")}:00`;
+              return (
+                <div key={time} className="contents">
+                  <div className="flex h-20 items-center justify-center border-r border-b border-brand-border-muted px-2 text-xs font-semibold text-brand-text-light bg-brand-bg-light/20">
+                    {time}
+                  </div>
+                  {days.map((_, i) => (
+                    <div
+                      key={i}
+                      className={cn(
+                        "h-20 border-b border-brand-border-muted",
+                        i !== days.length - 1 && "border-r",
+                      )}
+                    />
+                  ))}
                 </div>
-                {days.map((_, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      "h-20 border-b border-brand-border-muted",
-                      i !== days.length - 1 && "border-r",
-                    )}
-                  />
-                ))}
-              </div>
-            ))}
+              );
+            })}
           </div>
-          {blocks.map(({ title, time, column, row, span, colorClass }, i) => (
-            <div
-              key={`${title}-${i}`}
-              className={cn(
-                "absolute flex flex-col justify-center rounded-xl border-l-4 px-4 py-2 text-sm transition-all duration-200 hover:scale-[1.02] hover:shadow-md cursor-pointer overflow-hidden",
-                colorClass,
-              )}
-              style={{
-                left: `calc(72px + ${column} * ((100% - 72px) / ${days.length}) + 8px)`,
-                top: `calc(64px + ${row} * 80px + 8px)`,
-                width: `calc((100% - 72px) / ${days.length} - 16px)`,
-                height: `calc(${span} * 80px - 16px)`,
-              }}
-            >
-              <p className="font-bold leading-snug truncate">{title}</p>
-              {time ? (
-                <p className="mt-0.5 text-xs opacity-90 truncate">{time}</p>
-              ) : null}
-            </div>
-          ))}
+          {boardData.blocks.map(
+            (
+              { scheduleId, title, timeLabel, column, row, span, isConfirmed },
+              i,
+            ) => (
+              <Link
+                key={`${scheduleId}-${column}-${i}`}
+                href={`/schedule/${scheduleId}`}
+                className={cn(
+                  "absolute flex flex-col justify-center rounded-xl border-l-4 px-4 py-2 text-sm transition-all duration-200 hover:scale-[1.02] hover:shadow-md cursor-pointer overflow-hidden no-underline",
+                  isConfirmed
+                    ? "bg-brand-purple-light text-white border-l-brand-purple shadow-sm"
+                    : "bg-brand-bg-muted text-brand-text-primary border-l-brand-purple-light border border-dashed border-brand-border-muted opacity-90",
+                )}
+                style={{
+                  left: `calc(72px + ${column} * ((100% - 72px) / ${days.length}) + 8px)`,
+                  top: `calc(64px + ${row} * 80px + 8px)`,
+                  width: `calc((100% - 72px) / ${days.length} - 16px)`,
+                  height: `calc(${span} * 80px - 16px)`,
+                }}
+              >
+                <p className="font-bold leading-snug truncate">{title}</p>
+                {timeLabel ? (
+                  <p className="mt-0.5 text-xs opacity-90 truncate">
+                    {timeLabel}
+                  </p>
+                ) : null}
+              </Link>
+            ),
+          )}
         </div>
       </div>
     </div>
