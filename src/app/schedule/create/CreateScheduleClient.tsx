@@ -72,7 +72,11 @@ function addDays(date: Date, days: number): Date {
   return next;
 }
 
-export function CreateScheduleClient() {
+export function CreateScheduleClient({
+  isLoggedIn = false,
+}: {
+  isLoggedIn?: boolean;
+} = {}) {
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [title, setTitle] = useState("");
   const [durationMinutes, setDurationMinutes] = useState("");
@@ -829,29 +833,54 @@ export function CreateScheduleClient() {
               />
             </div>
 
-            {/* BM Nudge 1: 호스트 회원가입 유도 & 모임 저장 제안 */}
-            <div className="mt-8 rounded-2xl border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-5 text-left shadow-sm">
-              <div className="flex items-start gap-3">
-                <span className="text-xl">💡</span>
-                <div className="flex-1">
-                  <p className="font-extrabold text-brand-purple text-sm sm:text-base">
-                    이 모임을 대시보드에 저장할까요?
-                  </p>
-                  <p className="mt-1 text-xs font-semibold leading-relaxed text-brand-text-muted">
-                    모임을 회원 대시보드에 저장해 두면 미응답 멤버 카톡 재촉 및
-                    실시간 참여 메일 알림을 즉시 받아보실 수 있습니다.
-                  </p>
-                  <div className="mt-4">
-                    <Link
-                      href="/signup?redirect=/dashboard"
-                      className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple px-8 text-xs font-bold text-white hover:bg-brand-purple-hover transition-all hover:scale-[1.02] shadow-sm no-underline"
-                    >
-                      3초 만에 모임 저장하고 시작하기
-                    </Link>
+            {isLoggedIn ? (
+              <div className="mt-8 rounded-2xl border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-5 text-left shadow-sm">
+                <div className="flex items-start gap-3">
+                  <span className="text-xl">✅</span>
+                  <div className="flex-1">
+                    <p className="font-extrabold text-brand-purple text-sm sm:text-base">
+                      대시보드에 자동 저장되었습니다
+                    </p>
+                    <p className="mt-1 text-xs font-semibold leading-relaxed text-brand-text-muted">
+                      생성한 모임은 내 모임 관리 화면에서 언제든 다시 확인하고
+                      확정·공유할 수 있습니다.
+                    </p>
+                    <div className="mt-4">
+                      <Link
+                        href="/dashboard/meetings"
+                        className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple px-6 text-xs font-bold text-white hover:bg-brand-purple-hover transition-all hover:scale-[1.02] shadow-sm no-underline"
+                      >
+                        내 모임 대시보드에서 관리하기
+                      </Link>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            ) : (
+              /* BM Nudge 1: 호스트 회원가입 유도 & 모임 저장 제안 */
+              <div className="mt-8 rounded-2xl border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-5 text-left shadow-sm">
+                <div className="flex items-start gap-3">
+                  <span className="text-xl">💡</span>
+                  <div className="flex-1">
+                    <p className="font-extrabold text-brand-purple text-sm sm:text-base">
+                      이 모임을 대시보드에 저장할까요?
+                    </p>
+                    <p className="mt-1 text-xs font-semibold leading-relaxed text-brand-text-muted">
+                      모임을 회원 대시보드에 저장해 두면 내 모임 현황을 한눈에
+                      모아보고 카톡 리마인드 문구도 바로 복사할 수 있습니다.
+                    </p>
+                    <div className="mt-4">
+                      <Link
+                        href="/signup?redirect=/dashboard"
+                        className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple px-8 text-xs font-bold text-white hover:bg-brand-purple-hover transition-all hover:scale-[1.02] shadow-sm no-underline"
+                      >
+                        3초 만에 모임 저장하고 시작하기
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* 스크린 리더 전용 복사 완료 알림 */}
             <div aria-live="polite" className="sr-only">

@@ -175,4 +175,21 @@ describe("CreateScheduleClient 복사 피드백", () => {
 
     vi.useRealTimers();
   });
+
+  it("로그인 호스트로 완료 화면에 진입하면 가입 유도 대신 대시보드 관리 안내를 표시한다", async () => {
+    const user = userEvent.setup();
+    render(<CreateScheduleClient isLoggedIn />);
+    await submitAndWaitForLinks(user);
+
+    expect(
+      screen.getByText("대시보드에 자동 저장되었습니다"),
+    ).toBeInTheDocument();
+    const manageLink = screen.getByRole("link", {
+      name: "내 모임 대시보드에서 관리하기",
+    });
+    expect(manageLink).toHaveAttribute("href", "/dashboard/meetings");
+    expect(
+      screen.queryByText("3초 만에 모임 저장하고 시작하기"),
+    ).not.toBeInTheDocument();
+  });
 });
