@@ -2,7 +2,9 @@ import Link from "next/link";
 import { CalendarDays, Clock, ExternalLink, Users } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
+import { parseCandidateDaysJson } from "@/lib/scheduling/calendar-board";
 import type { DayCode } from "@/types/schedule";
+import { CopyInviteButton } from "./CopyInviteButton";
 import { DeleteMeetingButton } from "./DeleteMeetingButton";
 
 export const dynamic = "force-dynamic";
@@ -27,9 +29,14 @@ export default async function DashboardMeetingsPage() {
     return null;
   }
 
-  // Fetch schedules created by this user
+  // 내가 생성했거나 참여한 모임 모두 조회
   const schedules = await prisma.schedule.findMany({
-    where: { creatorId: user.id },
+    where: {
+      OR: [
+        { creatorId: user.id },
+        { participants: { some: { userId: user.id } } },
+      ],
+    },
     orderBy: { createdAt: "desc" },
     include: {
       _count: {
@@ -40,13 +47,13 @@ export default async function DashboardMeetingsPage() {
 
   return (
     <div className="space-y-6 max-w-5xl">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-brand-text-primary">
             내 모임 일정 관리
           </h1>
           <p className="text-xs text-brand-text-muted mt-1">
-            진행 중이거나 확정된 모임 일정들의 현황입니다.
+            내가 만들었거나 참여한 모임 일정의 현황입니다.
           </p>
         </div>
         <Link
@@ -72,7 +79,8 @@ export default async function DashboardMeetingsPage() {
         <div className="grid gap-4 sm:grid-cols-2">
           {schedules.map((sched) => {
             const isConfirmed = sched.status === "confirmed";
-            const candidateDays: DayCode[] = JSON.parse(sched.candidateDays);
+            const isHost = sched.creatorId === user.id;
+            const candidateDays = parseCandidateDaysJson(sched.candidateDays);
 
             return (
               <div
@@ -80,17 +88,28 @@ export default async function DashboardMeetingsPage() {
                 className="rounded-[1.5rem] border border-brand-border-muted bg-white p-5 shadow-premium hover:shadow-premium-lg transition-all duration-300 flex flex-col justify-between"
               >
                 <div className="space-y-4">
-                  {/* Status & Date */}
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                        isConfirmed
-                          ? "bg-green-50 text-green-600"
-                          : "bg-brand-purple-ring text-brand-purple"
-                      }`}
-                    >
-                      {isConfirmed ? "확정 완료" : "시간 조율 중"}
-                    </span>
+                  {/* Status, Role & Date */}
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          isConfirmed
+                            ? "bg-green-50 text-green-600"
+                            : "bg-brand-purple-ring text-brand-purple"
+                        }`}
+                      >
+                        {isConfirmed ? "확정 완료" : "시간 조율 중"}
+                      </span>
+                      <span
+                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-bold border ${
+                          isHost
+                            ? "border-brand-purple/20 bg-brand-bg-light text-brand-purple"
+                            : "border-brand-border-gray bg-white text-brand-text-muted"
+                        }`}
+                      >
+                        {isHost ? "호스트" : "참여"}
+                      </span>
+                    </div>
                     <span className="text-[10px] font-semibold text-brand-text-muted">
                       {new Date(sched.createdAt).toLocaleDateString("ko-KR")}
                     </span>
@@ -150,7 +169,8 @@ export default async function DashboardMeetingsPage() {
                     방 진입
                     <ExternalLink className="h-3.5 w-3.5 text-brand-text-muted" />
                   </Link>
-                  <DeleteMeetingButton scheduleId={sched.id} />
+                  <CopyInviteButton scheduleId={sched.id} />
+                  {isHost ? <DeleteMeetingButton scheduleId={sched.id} /> : null}
                 </div>
               </div>
             );
