@@ -33,7 +33,7 @@ npx vitest run --exclude "src/lib/schedules/__tests__/store.test.ts"
 
 - **게스트 우선 일정 조율**: 로그인 없이 모임 생성(`/schedule/create`) 및 참여·히트맵·결과 확인(`/schedule/[id]`)
 - **캘린더·시간표 연동**: Google Calendar OAuth, iCloud CalDAV, Naver Calendar, `.ics` 파서/빌더, 에브리타임 시간표 연동
-- **AI 추천 해설**: Gemini 2.5 Flash 기반 추천 시간 한 줄 맥락 해설 (`/api/schedules/[id]/insight`)
+- **AI 추천 해설**: Gemini 2.5 Flash 기반 1순위·차선책 비교, 최다 참석 대안 안내 및 요약 폴백 (`/api/schedules/[id]/insight`)
 - **통합 인증 및 대시보드**: Supabase Auth 기반 로그인·대시보드(`/dashboard`, `/dashboard/meetings`, `/dashboard/settings`)
 
 ## 먼저 읽을 문서

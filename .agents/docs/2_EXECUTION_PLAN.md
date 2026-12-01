@@ -1,7 +1,7 @@
 # 2. Execution Plan
 
-**현재 단계**: `v1 MVP 완료 (PR #124) ➔ v2 실사용 디벨롭 준비 (Phase 0 완료)`  
-**마지막 동기화**: 2026-11-28
+**현재 단계**: `v2 실사용 디벨롭 진행 (Phase 1 + Phase 2-A·B 완료)`  
+**마지막 동기화**: 2026-12-01
 
 ### 완료된 작업 (v1 MVP + Phase 0)
 - [x] Next.js 15.5 + Tailwind v3 + shadcn/ui + Prisma 6 (PostgreSQL) + Supabase Auth 기반 구축
@@ -22,7 +22,7 @@
 - [ ] **Phase 2 — 리텐션 & 차별화**
   - [ ] 응답 마감 카운트다운 및 미응답자 리마인드 공유 문구 생성
   - [x] 이전 모임 설정 복제(정기 팀플/동아리용 — `/schedule/create?from=<id>`, 회차 자동 +1, 내 모임/확정 화면 진입점)
-  - [ ] Gemini 해설 고도화 (1순위·차선책 비교 및 참석 불가자 최소화 근거 제시)
+  - [x] Gemini 해설 고도화 (1순위·차선책 비교, 전원 불가 시 최다 참석 대안·불참자 조율 근거 및 요약 폴백)
 - [ ] **인프라/정리**
   - [ ] `prisma/schema.prisma` 레거시 `User`/`SocialAccount` 모델 정리 여부 결정
-  - [ ] Public 저장소 내 `docs/archive/legacy-business-plans/` 및 `docs/survey/` 개인정보 정리
+  - [x] Public 저장소 내 `docs/archive/legacy-business-plans/` 및 `docs/survey/` 개인정보 정리
