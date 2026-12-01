@@ -257,7 +257,7 @@ export default function CalendarConnectPage() {
 
   return (
     <MoimShell className="bg-brand-bg-light">
-      <MoimTopBar activeHref="/calendar/connect" help />
+      <MoimTopBar />
 
       <section className="mx-auto max-w-[920px] px-6 pb-24 pt-14">
         <div className="text-center">

@@ -529,7 +529,7 @@ export function ScheduleRoomClient({
 
   return (
     <MoimShell className="bg-white">
-      <MoimTopBar activeHref="/schedule/create" />
+      <MoimTopBar />
 
       {isLoading ? (
         <section className="flex h-[50vh] flex-col items-center justify-center">

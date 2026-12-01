@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useState, useEffect } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import {
@@ -8,6 +9,7 @@ import {
   CalendarPlus,
   HelpCircle,
   Home,
+  ListChecks,
   Search,
   Settings,
   Users,
@@ -68,20 +70,32 @@ function formatConfirmedSlot(raw: string): string | null {
 
 const NAV_ITEMS = [
   { href: "/", label: "홈으로 가기", icon: Home },
+  { href: "/dashboard/meetings", label: "내 모임", icon: ListChecks },
   { href: "/calendar/connect", label: "캘린더 등록하기", icon: CalendarDays },
   { href: "/schedule/create", label: "모임 만들기", icon: Users },
   { href: "/dashboard/settings", label: "설정", icon: Settings },
 ];
 
+function resolveActiveNavHref(pathname: string): string {
+  if (pathname === "/" || pathname === "/dashboard") return "/";
+  if (pathname.startsWith("/dashboard/meetings")) return "/dashboard/meetings";
+  if (pathname.startsWith("/dashboard/settings")) return "/dashboard/settings";
+  if (pathname.startsWith("/calendar")) return "/calendar/connect";
+  if (pathname.startsWith("/schedule/create")) return "/schedule/create";
+  return "";
+}
+
 export function MoimTopBar({
   closeHref,
   help = false,
-  activeHref = "/",
+  activeHref,
 }: {
   closeHref?: string;
   help?: boolean;
   activeHref?: string;
 }) {
+  const pathname = usePathname() ?? "";
+  const resolvedActiveHref = activeHref ?? resolveActiveNavHref(pathname);
   const [isOpen, setIsOpen] = useState(false);
   const [user, setUser] = useState<{ nickname: string; email: string } | null>(
     null,
@@ -151,7 +165,7 @@ export function MoimTopBar({
                   aria-label={item.label}
                   className={cn(
                     "group relative inline-flex items-center justify-center rounded-full p-2 transition-all duration-200 hover:scale-110 active:scale-95",
-                    item.href === activeHref
+                    item.href === resolvedActiveHref
                       ? "text-brand-purple"
                       : "text-brand-text-secondary hover:text-brand-purple",
                   )}
@@ -194,12 +208,28 @@ export function MoimTopBar({
                         </div>
                         <div className="grid gap-1.5 pt-3">
                           <Link
+                            href="/dashboard/meetings"
+                            onClick={() => setShowDropdown(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-bold text-brand-text-secondary hover:bg-brand-bg-muted hover:text-brand-purple transition-colors"
+                          >
+                            <ListChecks className="h-4 w-4" />
+                            내 모임 관리
+                          </Link>
+                          <Link
                             href="/calendar/connect"
                             onClick={() => setShowDropdown(false)}
                             className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-bold text-brand-text-secondary hover:bg-brand-bg-muted hover:text-brand-purple transition-colors"
                           >
                             <CalendarDays className="h-4 w-4" />
                             캘린더 연동 관리
+                          </Link>
+                          <Link
+                            href="/dashboard/settings"
+                            onClick={() => setShowDropdown(false)}
+                            className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-bold text-brand-text-secondary hover:bg-brand-bg-muted hover:text-brand-purple transition-colors"
+                          >
+                            <Settings className="h-4 w-4" />
+                            설정
                           </Link>
                           <button
                             type="button"
@@ -256,7 +286,7 @@ export function MoimTopBar({
                 }}
                 className={cn(
                   "flex items-center gap-4 rounded-xl p-3 font-semibold transition-colors hover:bg-brand-bg-muted",
-                  item.href === activeHref
+                  item.href === resolvedActiveHref
                     ? "bg-brand-purple-ring text-brand-purple"
                     : "text-brand-text-secondary",
                 )}
