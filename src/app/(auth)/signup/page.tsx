@@ -134,7 +134,7 @@ export default function SignupPage() {
             <CheckCircle2 className="mx-auto h-14 w-14 text-brand-purple" />
             <h1 className="mt-5 text-3xl font-extrabold">회원가입 완료</h1>
             <p className="mt-3 text-brand-text-muted">
-              이제 캘린더를 연동하거나 바로 모임을 만들 수 있습니다.
+              이제 모임을 만들고 대시보드에서 모아볼 수 있습니다.
             </p>
             <div className="mt-8 grid gap-3">
               <Link
@@ -146,10 +146,10 @@ export default function SignupPage() {
                   : "이전 화면으로 계속하기"}
               </Link>
               <Link
-                href="/calendar/connect"
+                href="/schedule/create"
                 className="inline-flex h-12 items-center justify-center rounded-xl border border-brand-border-muted font-bold text-brand-purple hover:bg-brand-bg-light"
               >
-                캘린더 연동하기
+                바로 모임 만들기
               </Link>
             </div>
           </div>
