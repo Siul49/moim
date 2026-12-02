@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { HostSchedule } from "@/lib/schedules/store";
 
@@ -80,7 +81,7 @@ describe("GET /api/schedules/[id]/insight", () => {
     getScheduleResultMock.mockResolvedValue(null);
 
     const res = await GET(
-      new Request("http://localhost:4000/api/schedules/missing/insight"),
+      new NextRequest("http://localhost:4000/api/schedules/missing/insight"),
       { params: Promise.resolve({ id: "missing" }) },
     );
 
@@ -110,7 +111,9 @@ describe("GET /api/schedules/[id]/insight", () => {
     );
 
     const res = await GET(
-      new Request("http://localhost:4000/api/schedules/sched-insight-1/insight"),
+      new NextRequest(
+        "http://localhost:4000/api/schedules/sched-insight-1/insight",
+      ),
       { params: Promise.resolve({ id: "sched-insight-1" }) },
     );
 
@@ -130,7 +133,9 @@ describe("GET /api/schedules/[id]/insight", () => {
     );
 
     const res = await GET(
-      new Request("http://localhost:4000/api/schedules/sched-insight-1/insight"),
+      new NextRequest(
+        "http://localhost:4000/api/schedules/sched-insight-1/insight",
+      ),
       { params: Promise.resolve({ id: "sched-insight-1" }) },
     );
 
@@ -147,7 +152,9 @@ describe("GET /api/schedules/[id]/insight", () => {
     generateScheduleInsightMock.mockResolvedValue(null);
 
     const res = await GET(
-      new Request("http://localhost:4000/api/schedules/sched-insight-1/insight"),
+      new NextRequest(
+        "http://localhost:4000/api/schedules/sched-insight-1/insight",
+      ),
       { params: Promise.resolve({ id: "sched-insight-1" }) },
     );
 
@@ -189,7 +196,9 @@ describe("GET /api/schedules/[id]/insight", () => {
     generateScheduleInsightMock.mockResolvedValue(null);
 
     const res = await GET(
-      new Request("http://localhost:4000/api/schedules/sched-insight-1/insight"),
+      new NextRequest(
+        "http://localhost:4000/api/schedules/sched-insight-1/insight",
+      ),
       { params: Promise.resolve({ id: "sched-insight-1" }) },
     );
 
