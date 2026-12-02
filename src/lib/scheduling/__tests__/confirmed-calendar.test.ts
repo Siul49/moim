@@ -56,6 +56,26 @@ describe("resolveConfirmedOccurrence", () => {
       "12월 4일 (금) 19:00~21:00",
     );
   });
+
+  test("특정 날짜(DateKey)면 now와 무관하게 해당 정확한 KST 날짜/시각을 반환한다", () => {
+    const now = new Date("2026-12-01T00:00:00.000Z");
+    const occ = resolveConfirmedOccurrence(
+      { day: "2026-12-18", startHour: 19, endHour: 21 },
+      now,
+    );
+
+    expect(occ.year).toBe(2026);
+    expect(occ.month).toBe(12);
+    expect(occ.day).toBe(18);
+    expect(occ.dayCode).toBe("FRI");
+    expect(formatKstIsoDateTime(occ.start)).toBe("2026-12-18T19:00:00+09:00");
+    expect(
+      formatConfirmedDateLabel(
+        { day: "2026-12-18", startHour: 19, endHour: 21 },
+        now,
+      ),
+    ).toBe("12월 18일 (금) 19:00~21:00");
+  });
 });
 
 describe("buildGoogleCalendarWebUrl", () => {
@@ -82,6 +102,19 @@ describe("buildGoogleCalendarWebUrl", () => {
     expect(parsed.searchParams.get("details")).toContain("민지, 준호");
     expect(parsed.searchParams.get("details")).toContain(
       "https://moim.kr/schedule/abc",
+    );
+  });
+
+  test("특정 날짜(DateKey) 확정 슬롯도 정확한 Google Calendar URL을 생성한다", () => {
+    const url = buildGoogleCalendarWebUrl({
+      title: "연말 송년회",
+      slot: { day: "2026-12-18", startHour: 19, endHour: 22 },
+      scheduleUrl: "https://moim.kr/schedule/yearend",
+    });
+
+    const parsed = new URL(url);
+    expect(parsed.searchParams.get("dates")).toBe(
+      "20261218T190000/20261218T220000",
     );
   });
 });

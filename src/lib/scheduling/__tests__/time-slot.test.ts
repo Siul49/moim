@@ -73,6 +73,30 @@ describe("mergeOverlapping — 겹치거나 인접한 슬롯 병합", () => {
     ]);
   });
 
+  test("특정 날짜(YYYY-MM-DD) 슬롯을 날짜·시작 시간 순으로 정렬하고 인접 슬롯을 병합한다", () => {
+    const sorted = sortSlots([
+      { day: "2026-12-10", startHour: 18, endHour: 20 },
+      { day: "2026-12-05", startHour: 14, endHour: 16 },
+      { day: "2026-12-05", startHour: 10, endHour: 12 },
+    ]);
+    expect(sorted).toEqual([
+      { day: "2026-12-05", startHour: 10, endHour: 12 },
+      { day: "2026-12-05", startHour: 14, endHour: 16 },
+      { day: "2026-12-10", startHour: 18, endHour: 20 },
+    ]);
+
+    expect(
+      mergeOverlapping([
+        { day: "2026-12-05", startHour: 18, endHour: 20 },
+        { day: "2026-12-05", startHour: 20, endHour: 22 },
+        { day: "2026-12-06", startHour: 18, endHour: 20 },
+      ]),
+    ).toEqual([
+      { day: "2026-12-05", startHour: 18, endHour: 22 },
+      { day: "2026-12-06", startHour: 18, endHour: 20 },
+    ]);
+  });
+
   test("빈 배열은 빈 배열을 반환한다", () => {
     expect(mergeOverlapping([])).toEqual([]);
   });

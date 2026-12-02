@@ -12,7 +12,8 @@
  */
 
 import type { CalendarEvent } from "@/types/calendar-event";
-import type { DayCode } from "@/types/schedule";
+import type { DayCode, ScheduleDayKey } from "@/types/schedule";
+import { toDateKey } from "./format";
 
 const JS_DAY_TO_CODE: DayCode[] = [
   "SUN",
@@ -29,12 +30,12 @@ export interface BusySlotWindow {
   startHour: number;
   /** 후보 종료 시(미포함) */
   endHour: number;
-  /** 후보 요일 제한(미지정 시 모든 요일 허용) */
-  days?: DayCode[];
+  /** 후보 날짜 또는 요일 제한(미지정 시 모든 요일 허용) */
+  days?: ScheduleDayKey[];
 }
 
 /**
- * 이벤트 배열을 후보 격자의 busy 슬롯 키(`${DayCode}-${hour}`) 집합으로 변환한다.
+ * 이벤트 배열을 후보 격자의 busy 슬롯 키(`${ScheduleDayKey}-${hour}`) 집합으로 변환한다.
  *
  * - 한 이벤트가 정시 칸에 조금이라도 걸치면 그 칸을 busy로 본다(부분 겹침=점유).
  * - 종일 이벤트(`isAllDay`)는 해당 날짜의 후보 시간 전체를 busy로 만든다.
@@ -45,7 +46,15 @@ export function eventsToBusySlotKeys(
   window: BusySlotWindow,
 ): string[] {
   const { startHour, endHour, days } = window;
-  const dayAllowed = (day: DayCode) => !days || days.includes(day);
+  const resolveAllowedKeysForDate = (date: Date): ScheduleDayKey[] => {
+    const code = JS_DAY_TO_CODE[date.getDay()];
+    if (!days) return [code];
+    const matched: ScheduleDayKey[] = [];
+    const dateKey = toDateKey(date);
+    if (days.includes(dateKey)) matched.push(dateKey);
+    if (days.includes(code)) matched.push(code);
+    return matched;
+  };
   const keys = new Set<string>();
 
   for (const event of events) {
@@ -57,7 +66,7 @@ export function eventsToBusySlotKeys(
     }
 
     if (event.isAllDay) {
-      markAllDay(event, keys, window, dayAllowed);
+      markAllDay(event, keys, window, resolveAllowedKeysForDate);
       continue;
     }
 
@@ -69,10 +78,11 @@ export function eventsToBusySlotKeys(
     // 비정상적으로 긴 이벤트(또는 데이터 오류)로 인한 무한 루프 방지용 상한.
     let guard = 0;
     while (cursor.getTime() < endMs && guard < 24 * 366) {
-      const day = JS_DAY_TO_CODE[cursor.getDay()];
       const hour = cursor.getHours();
-      if (hour >= startHour && hour < endHour && dayAllowed(day)) {
-        keys.add(`${day}-${hour}`);
+      if (hour >= startHour && hour < endHour) {
+        for (const dayKey of resolveAllowedKeysForDate(cursor)) {
+          keys.add(`${dayKey}-${hour}`);
+        }
       }
       cursor.setTime(cursor.getTime() + 60 * 60 * 1000);
       guard += 1;
@@ -91,7 +101,7 @@ function markAllDay(
   event: CalendarEvent,
   keys: Set<string>,
   window: BusySlotWindow,
-  dayAllowed: (day: DayCode) => boolean,
+  resolveAllowedKeysForDate: (date: Date) => ScheduleDayKey[],
 ): void {
   const { startHour, endHour } = window;
   const day = new Date(event.startAt);
@@ -100,10 +110,12 @@ function markAllDay(
 
   let guard = 0;
   while (day.getTime() < endMs && guard < 366) {
-    const code = JS_DAY_TO_CODE[day.getDay()];
-    if (dayAllowed(code)) {
-      for (let hour = startHour; hour < endHour; hour++) {
-        keys.add(`${code}-${hour}`);
+    const allowedKeys = resolveAllowedKeysForDate(day);
+    if (allowedKeys.length > 0) {
+      for (const dayKey of allowedKeys) {
+        for (let hour = startHour; hour < endHour; hour++) {
+          keys.add(`${dayKey}-${hour}`);
+        }
       }
     }
     day.setDate(day.getDate() + 1);

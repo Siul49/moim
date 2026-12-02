@@ -84,6 +84,22 @@ describe("OG 포맷 유틸", () => {
     expect(formatCandidateDaysSummary(["MON", "WED", "FRI", "MON"])).toBe(
       "월·수·금",
     );
+    expect(formatCandidateDaysSummary(["2026-12-05"])).toBe("12/5(토)");
+    expect(
+      formatCandidateDaysSummary(["2026-12-05", "2026-12-06", "2026-12-07"]),
+    ).toBe("12/5(토)~12/7(월)");
+    expect(
+      formatCandidateDaysSummary(["2026-12-05", "2026-12-08"]),
+    ).toBe("12/5(토)·12/8(화)");
+    expect(
+      formatCandidateDaysSummary([
+        "2026-12-01",
+        "2026-12-03",
+        "2026-12-05",
+        "2026-12-07",
+        "2026-12-09",
+      ]),
+    ).toBe("12/1(화) 외 4일");
     expect(formatCandidateDaysSummary([])).toBe("요일 협의");
   });
 
@@ -95,6 +111,13 @@ describe("OG 포맷 유틸", () => {
     expect(
       formatConfirmedSlotLabel({ day: "FRI", startHour: 19, endHour: 21 }),
     ).toBe("금요일 19:00~21:00");
+    expect(
+      formatConfirmedSlotLabel({
+        day: "2026-12-05",
+        startHour: 19,
+        endHour: 21,
+      }),
+    ).toBe("12월 5일 (토) 19:00~21:00");
     expect(truncateText("짧은 제목", 20)).toBe("짧은 제목");
     expect(truncateText("아주 긴 모임 제목 테스트 문자열입니다", 10)).toBe(
       "아주 긴 모임 제…",

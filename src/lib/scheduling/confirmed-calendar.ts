@@ -1,5 +1,11 @@
-import type { DayCode, TimeSlot } from "@/types/schedule";
-import { DAY_CODE_TO_JS_DAY, DAY_SHORT_LABELS } from "./format";
+import type { DayCode, ScheduleDayKey, TimeSlot } from "@/types/schedule";
+import {
+  DAY_CODE_TO_JS_DAY,
+  DAY_SHORT_LABELS,
+  formatDayShortLabel,
+  isDateKey,
+  parseDateKey,
+} from "./format";
 
 const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
 
@@ -21,14 +27,37 @@ function pad2(n: number): string {
 }
 
 /**
- * 요일·시간대 기반 확정 슬롯({ day, startHour, endHour })을
- * 한국 표준시(Asia/Seoul, UTC+9) 기준 가장 가까운 다가오는 실제 날짜/시각으로 환산한다.
+ * 날짜/요일·시간대 기반 확정 슬롯({ day, startHour, endHour })을
+ * 한국 표준시(Asia/Seoul, UTC+9) 기준 실제 날짜/시각으로 환산한다.
  * 서버(UTC)와 브라우저(KST) 어디서 실행해도 항상 동일한 KST 날짜·시각을 산출한다.
  */
 export function resolveConfirmedOccurrence(
   slot: TimeSlot,
   now: Date = new Date(),
 ): ConfirmedOccurrence {
+  if (isDateKey(slot.day)) {
+    const parsed = parseDateKey(slot.day);
+    if (!parsed) {
+      throw new Error(`Invalid date key: ${slot.day}`);
+    }
+    const { year, month, day, dayCode } = parsed;
+    const startUtcMs =
+      Date.UTC(year, month - 1, day, slot.startHour, 0, 0) - KST_OFFSET_MS;
+    const endUtcMs =
+      Date.UTC(year, month - 1, day, slot.endHour, 0, 0) - KST_OFFSET_MS;
+
+    return {
+      start: new Date(startUtcMs),
+      end: new Date(endUtcMs),
+      year,
+      month,
+      day,
+      startHour: slot.startHour,
+      endHour: slot.endHour,
+      dayCode,
+    };
+  }
+
   const targetJsDay = DAY_CODE_TO_JS_DAY[slot.day];
   if (targetJsDay === undefined) {
     throw new Error(`Invalid day code: ${slot.day}`);
@@ -200,15 +229,15 @@ export function buildReminderShareText({
 }: {
   title: string;
   participantCount: number;
-  candidateDays: readonly DayCode[];
+  candidateDays: readonly ScheduleDayKey[];
   candidateStartHour: number;
   candidateEndHour: number;
   scheduleUrl: string;
 }): string {
   const daysText =
     candidateDays.length > 0
-      ? candidateDays.map((day) => DAY_SHORT_LABELS[day]).join("·")
-      : "요일 협의";
+      ? candidateDays.map((day) => formatDayShortLabel(day)).join("·")
+      : "날짜 협의";
   const statusText =
     participantCount > 0
       ? `현재 ${participantCount}명 응답 완료`

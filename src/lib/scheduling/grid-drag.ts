@@ -1,32 +1,41 @@
-import type { DayCode } from "@/types/schedule";
-import { DAY_ORDER, DAY_SHORT_LABELS } from "./format";
-
-const VALID_DAYS = DAY_ORDER;
+import type { ScheduleDayKey } from "@/types/schedule";
+import {
+  DAY_SHORT_LABELS,
+  formatDayShortLabel,
+  isDayCode,
+  isScheduleDayKey,
+} from "./format";
 
 export type DragSelectionMode = "select" | "deselect";
 
 export interface ParsedSlotKey {
-  day: DayCode;
+  day: ScheduleDayKey;
   hour: number;
 }
 
-export function makeSlotKey(day: DayCode, hour: number): string {
+export function makeSlotKey(day: ScheduleDayKey, hour: number): string {
   return `${day}-${hour}`;
 }
 
 export function parseSlotKey(key: string): ParsedSlotKey | null {
-  const match = /^(MON|TUE|WED|THU|FRI|SAT|SUN)-(\d{1,2})$/.exec(key);
+  const match =
+    /^(\d{4}-\d{2}-\d{2}|MON|TUE|WED|THU|FRI|SAT|SUN)-(\d{1,2})$/.exec(key);
   if (!match) return null;
-  const day = match[1] as DayCode;
+  const rawDay = match[1];
   const hour = Number(match[2]);
-  if (!VALID_DAYS.includes(day) || !Number.isInteger(hour) || hour < 0 || hour > 23) {
+  if (
+    !isScheduleDayKey(rawDay) ||
+    !Number.isInteger(hour) ||
+    hour < 0 ||
+    hour > 23
+  ) {
     return null;
   }
-  return { day, hour };
+  return { day: rawDay, hour };
 }
 
 export interface RectRangeParams {
-  days: readonly DayCode[];
+  days: readonly ScheduleDayKey[];
   hours: readonly number[];
   anchorKey: string;
   currentKey: string;
@@ -166,8 +175,10 @@ export function formatDragRangeLabel({
 
   const dayText =
     startDay === endDay
-      ? `${DAY_SHORT_LABELS[startDay]}요일`
-      : `${DAY_SHORT_LABELS[startDay]}~${DAY_SHORT_LABELS[endDay]}`;
+      ? isDayCode(startDay)
+        ? `${DAY_SHORT_LABELS[startDay]}요일`
+        : formatDayShortLabel(startDay)
+      : `${formatDayShortLabel(startDay)}~${formatDayShortLabel(endDay)}`;
   const actionText = mode === "select" ? "선택 중" : "해제 중";
 
   return `${dayText} · ${formatHourCompact(startHour)}~${formatHourCompact(endHour)} ${actionText}`;

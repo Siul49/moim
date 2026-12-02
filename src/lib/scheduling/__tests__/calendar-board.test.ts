@@ -85,4 +85,39 @@ describe("buildCalendarBoardData", () => {
     expect(data.blocks[0].isConfirmed).toBe(false);
     expect(data.blocks[0].timeLabel).toBe("10:00~12:00 조율 중");
   });
+
+  test("특정 날짜(DateKey) 모임은 해당 날짜 열에만 배치되고 다른 주 같은 요일에는 배치되지 않는다", () => {
+    // 2026-12-03(목), 12-04(금), 12-05(토) — 같은 금요일이지만 다음 주 12-11 모임은 제외
+    const days = [
+      new Date(2026, 11, 3),
+      new Date(2026, 11, 4),
+      new Date(2026, 11, 5),
+    ];
+    const data = buildCalendarBoardData(days, [
+      {
+        id: "sched-this-week",
+        title: "이번 주 저녁",
+        status: "confirmed",
+        confirmedSlot: '{"day":"2026-12-04","startHour":19,"endHour":21}',
+        durationMinutes: 120,
+        candidateDays: '["2026-12-04","2026-12-05"]',
+        candidateStartHour: 18,
+        candidateEndHour: 22,
+      },
+      {
+        id: "sched-next-week",
+        title: "다음 주 저녁",
+        status: "confirmed",
+        confirmedSlot: '{"day":"2026-12-11","startHour":19,"endHour":21}',
+        durationMinutes: 120,
+        candidateDays: '["2026-12-11"]',
+        candidateStartHour: 18,
+        candidateEndHour: 22,
+      },
+    ]);
+
+    expect(data.blocks).toHaveLength(1);
+    expect(data.blocks[0].scheduleId).toBe("sched-this-week");
+    expect(data.blocks[0].column).toBe(1);
+  });
 });

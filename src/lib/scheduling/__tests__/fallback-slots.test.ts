@@ -226,4 +226,39 @@ describe("findBestFallbackSlots", () => {
       totalCount: 3,
     });
   });
+
+  test("특정 날짜 후보에서도 최다 참석 대안을 날짜 오름차순으로 추천한다", () => {
+    const result = findBestFallbackSlots({
+      participants: [
+        {
+          name: "민지",
+          available: [
+            { day: "2026-12-10", startHour: 19, endHour: 21 },
+            { day: "2026-12-05", startHour: 18, endHour: 20 },
+          ],
+        },
+        {
+          name: "준호",
+          available: [
+            { day: "2026-12-10", startHour: 19, endHour: 21 },
+            { day: "2026-12-05", startHour: 18, endHour: 20 },
+          ],
+        },
+        {
+          name: "서연",
+          available: [{ day: "2026-12-06", startHour: 12, endHour: 14 }],
+        },
+      ],
+      candidateDays: ["2026-12-10", "2026-12-05", "2026-12-06"],
+      candidateStartHour: 12,
+      candidateEndHour: 22,
+      durationMinutes: 120,
+    });
+
+    expect(result.map((item) => item.slot)).toEqual([
+      { day: "2026-12-05", startHour: 18, endHour: 20 },
+      { day: "2026-12-10", startHour: 19, endHour: 21 },
+    ]);
+    expect(result[0].absentNames).toEqual(["서연"]);
+  });
 });

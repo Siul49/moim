@@ -1,12 +1,17 @@
 import type { Metadata } from "next";
 import type { PublicSchedule } from "@/lib/schedules/store";
 import {
-  DAY_LABELS,
   DAY_ORDER,
   DAY_SHORT_LABELS,
+  formatDayLabel,
+  formatDayShortLabel,
   formatHour,
+  isDateKey,
+  isDayCode,
+  parseDateKey,
+  sortDayKeys,
 } from "@/lib/scheduling/format";
-import type { DayCode, TimeSlot } from "@/types/schedule";
+import type { ScheduleDayKey, TimeSlot } from "@/types/schedule";
 
 export { formatHour };
 
@@ -58,11 +63,40 @@ export function getAppBaseUrl(
 }
 
 /**
- * 후보 요일 배열을 카카오톡 미리보기에서 한눈에 읽히는 한국어 요약으로 변환한다.
+ * 후보 날짜·요일 배열을 카카오톡 미리보기에서 한눈에 읽히는 한국어 요약으로 변환한다.
+ * 예: ["2026-12-05","2026-12-06","2026-12-07"] -> "12/5(토)~12/7(월)"
  * 예: ["MON","TUE","WED","THU","FRI"] -> "평일 (월~금)"
  */
-export function formatCandidateDaysSummary(days: DayCode[]): string {
-  const unique = DAY_ORDER.filter((day) => days.includes(day));
+export function formatCandidateDaysSummary(days: ScheduleDayKey[]): string {
+  const sorted = sortDayKeys(days);
+  if (sorted.length === 0) return "요일 협의";
+
+  const hasDates = sorted.some((day) => isDateKey(day));
+  if (hasDates) {
+    const dateKeys = sorted.filter(isDateKey);
+    if (dateKeys.length === 1) {
+      return formatDayShortLabel(dateKeys[0]);
+    }
+    if (dateKeys.length >= 3) {
+      const timestamps = dateKeys
+        .map((key) => parseDateKey(key))
+        .filter((item): item is NonNullable<typeof item> => item !== null)
+        .map((item) => Date.UTC(item.year, item.month - 1, item.day));
+      const oneDayMs = 24 * 60 * 60 * 1000;
+      const isContiguous =
+        timestamps.length === dateKeys.length &&
+        timestamps.every((ts, i) => i === 0 || ts - timestamps[i - 1] === oneDayMs);
+      if (isContiguous) {
+        return `${formatDayShortLabel(dateKeys[0])}~${formatDayShortLabel(dateKeys[dateKeys.length - 1])}`;
+      }
+    }
+    if (dateKeys.length <= 4) {
+      return dateKeys.map(formatDayShortLabel).join("·");
+    }
+    return `${formatDayShortLabel(dateKeys[0])} 외 ${dateKeys.length - 1}일`;
+  }
+
+  const unique = DAY_ORDER.filter((day) => sorted.filter(isDayCode).includes(day));
   if (unique.length === 0) return "요일 협의";
   if (unique.length === 7) return "매일 (월~일)";
 
@@ -95,7 +129,7 @@ export function formatDurationLabel(durationMinutes: number): string {
 }
 
 export function formatConfirmedSlotLabel(slot: TimeSlot): string {
-  const dayLabel = DAY_LABELS[slot.day] ?? slot.day;
+  const dayLabel = formatDayLabel(slot.day);
   return `${dayLabel} ${formatHourRange(slot.startHour, slot.endHour)}`;
 }
 

@@ -1,6 +1,7 @@
 import { BaseCalendarAdapter } from "../adapter";
 import type { TimeSlot, DayCode } from "@/types/schedule";
 import type { CalendarEvent } from "@/types/calendar-event";
+import { parseDateKey } from "@/lib/scheduling/format";
 
 const DAY_OFFSET: Record<DayCode, number> = {
   MON: 0,
@@ -32,16 +33,40 @@ export class ManualCalendarAdapter extends BaseCalendarAdapter<
   }
 
   protected getStartAt(item: { slot: TimeSlot; weekStart: Date }): Date {
+    const parsedDate = parseDateKey(item.slot.day);
+    if (parsedDate) {
+      return new Date(
+        parsedDate.year,
+        parsedDate.month - 1,
+        parsedDate.day,
+        item.slot.startHour,
+        0,
+        0,
+        0,
+      );
+    }
     return this.addHours(
       item.weekStart,
-      DAY_OFFSET[item.slot.day] * 24 + item.slot.startHour,
+      DAY_OFFSET[item.slot.day as DayCode] * 24 + item.slot.startHour,
     );
   }
 
   protected getEndAt(item: { slot: TimeSlot; weekStart: Date }): Date {
+    const parsedDate = parseDateKey(item.slot.day);
+    if (parsedDate) {
+      return new Date(
+        parsedDate.year,
+        parsedDate.month - 1,
+        parsedDate.day,
+        item.slot.endHour,
+        0,
+        0,
+        0,
+      );
+    }
     return this.addHours(
       item.weekStart,
-      DAY_OFFSET[item.slot.day] * 24 + item.slot.endHour,
+      DAY_OFFSET[item.slot.day as DayCode] * 24 + item.slot.endHour,
     );
   }
 

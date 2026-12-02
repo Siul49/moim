@@ -5,9 +5,20 @@ import {
   DAY_ORDER,
   DAY_SHORT_LABELS,
   addDays,
+  compareDayKeys,
+  formatDateKeyFromParts,
+  formatDayLabel,
+  formatDayShortLabel,
   formatHour,
   formatSlot,
+  getDayCodeForKey,
+  isDateKey,
+  isDayCode,
+  isScheduleDayKey,
+  parseDateKey,
+  sortDayKeys,
   startOfToday,
+  toDateKey,
 } from "../format";
 
 describe("scheduling format helpers", () => {
@@ -22,12 +33,51 @@ describe("scheduling format helpers", () => {
     expect(DAY_CODE_TO_JS_DAY.SAT).toBe(6);
   });
 
-  it("formatHour와 formatSlot은 2자리 시 포맷과 요일 라벨을 조합한다", () => {
+  it("formatHour와 formatSlot은 2자리 시 포맷과 요일/날짜 라벨을 조합한다", () => {
     expect(formatHour(9)).toBe("09:00");
     expect(formatHour(14)).toBe("14:00");
     expect(formatSlot({ day: "MON", startHour: 10, endHour: 12 })).toBe(
       "월요일 10:00-12:00",
     );
+    expect(formatSlot({ day: "2026-12-05", startHour: 19, endHour: 21 })).toBe(
+      "12월 5일 (토) 19:00-21:00",
+    );
+  });
+
+  it("날짜 키 검증·파싱·정렬·포맷을 정확히 처리한다", () => {
+    expect(isDayCode("MON")).toBe(true);
+    expect(isDayCode("2026-12-05")).toBe(false);
+
+    expect(isDateKey("2028-02-29")).toBe(true);
+    expect(isDateKey("2026-02-29")).toBe(false);
+    expect(isDateKey("2026-02-30")).toBe(false);
+    expect(isDateKey("2026-13-01")).toBe(false);
+    expect(isDateKey("MON")).toBe(false);
+
+    expect(isScheduleDayKey("MON")).toBe(true);
+    expect(isScheduleDayKey("2026-12-05")).toBe(true);
+    expect(isScheduleDayKey("2026-02-30")).toBe(false);
+
+    expect(parseDateKey("2026-12-05")).toEqual({
+      year: 2026,
+      month: 12,
+      day: 5,
+      dayCode: "SAT",
+    });
+    expect(parseDateKey("2026-02-30")).toBeNull();
+
+    expect(formatDateKeyFromParts(2026, 12, 5)).toBe("2026-12-05");
+    expect(toDateKey(new Date(2026, 11, 5, 23, 0))).toBe("2026-12-05");
+    expect(getDayCodeForKey("2026-12-05")).toBe("SAT");
+    expect(getDayCodeForKey("FRI")).toBe("FRI");
+
+    expect(compareDayKeys("2026-12-05", "MON")).toBe(-1);
+    expect(sortDayKeys(["2026-12-10", "2026-12-05", "2026-12-10"])).toEqual([
+      "2026-12-05",
+      "2026-12-10",
+    ]);
+    expect(formatDayLabel("2026-12-05")).toBe("12월 5일 (토)");
+    expect(formatDayShortLabel("2026-12-05")).toBe("12/5(토)");
   });
 
   it("startOfToday와 addDays는 원본 Date를 변경하지 않고 새 Date를 반환한다", () => {

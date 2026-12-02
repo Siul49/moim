@@ -1,24 +1,10 @@
-import type { DayCode, TimeSlot } from "@/types/schedule";
-
-const JS_DAY_TO_DAY_CODE: DayCode[] = [
-  "SUN",
-  "MON",
-  "TUE",
-  "WED",
-  "THU",
-  "FRI",
-  "SAT",
-];
-
-const VALID_DAYS = new Set<DayCode>([
-  "MON",
-  "TUE",
-  "WED",
-  "THU",
-  "FRI",
-  "SAT",
-  "SUN",
-]);
+import type { DayCode, ScheduleDayKey, TimeSlot } from "@/types/schedule";
+import {
+  JS_DAY_TO_DAY_CODE,
+  isDateKey,
+  isScheduleDayKey,
+  toDateKey,
+} from "./format";
 
 export interface CalendarBoardScheduleInput {
   id: string;
@@ -53,7 +39,7 @@ function pad2(n: number): string {
 }
 
 /**
- * DB에 JSON 문자열로 저장된 confirmedSlot({"day":"FRI","startHour":19,"endHour":21})을 안전하게 파싱한다.
+ * DB에 JSON 문자열로 저장된 confirmedSlot({"day":"2026-12-05","startHour":19,"endHour":21})을 안전하게 파싱한다.
  */
 export function parseConfirmedSlotJson(
   raw: string | null | undefined,
@@ -64,7 +50,7 @@ export function parseConfirmedSlotJson(
     if (
       !parsed ||
       typeof parsed.day !== "string" ||
-      !VALID_DAYS.has(parsed.day as DayCode) ||
+      !isScheduleDayKey(parsed.day) ||
       typeof parsed.startHour !== "number" ||
       typeof parsed.endHour !== "number" ||
       !Number.isFinite(parsed.startHour) ||
@@ -74,7 +60,7 @@ export function parseConfirmedSlotJson(
       return null;
     }
     return {
-      day: parsed.day as DayCode,
+      day: parsed.day,
       startHour: Math.max(0, Math.min(23, Math.floor(parsed.startHour))),
       endHour: Math.max(1, Math.min(24, Math.ceil(parsed.endHour))),
     };
@@ -84,18 +70,18 @@ export function parseConfirmedSlotJson(
 }
 
 /**
- * DB에 JSON 배열 문자열(["MON","TUE"]) 또는 레거시 쉼표 문자열로 저장된 candidateDays를 파싱한다.
+ * DB에 JSON 배열 문자열(["2026-12-05","2026-12-06"]) 또는 레거시 요일/쉼표 문자열로 저장된 candidateDays를 파싱한다.
  */
 export function parseCandidateDaysJson(
   raw: string | null | undefined,
-): DayCode[] {
+): ScheduleDayKey[] {
   if (!raw) return [];
   try {
     const parsed = JSON.parse(raw);
     if (Array.isArray(parsed)) {
       return parsed.filter(
-        (day): day is DayCode =>
-          typeof day === "string" && VALID_DAYS.has(day as DayCode),
+        (day): day is ScheduleDayKey =>
+          typeof day === "string" && isScheduleDayKey(day),
       );
     }
   } catch {
@@ -103,8 +89,9 @@ export function parseCandidateDaysJson(
   }
   return raw
     .split(",")
-    .map((item) => item.trim().toUpperCase())
-    .filter((day): day is DayCode => VALID_DAYS.has(day as DayCode));
+    .map((item) => item.trim())
+    .map((item) => (isDateKey(item) ? item : item.toUpperCase()))
+    .filter((day): day is ScheduleDayKey => isScheduleDayKey(day));
 }
 
 /**
@@ -130,6 +117,7 @@ export function buildCalendarBoardData(
     };
   }
 
+  const dateKeysByColumn = days.map((d) => toDateKey(d));
   const dayCodesByColumn = days.map((d) => JS_DAY_TO_DAY_CODE[d.getDay()]);
 
   interface RawPlacement {
@@ -147,7 +135,9 @@ export function buildCalendarBoardData(
   for (const schedule of schedules) {
     const confirmed = parseConfirmedSlotJson(schedule.confirmedSlot);
     if (schedule.status === "confirmed" && confirmed) {
-      const col = dayCodesByColumn.indexOf(confirmed.day);
+      const col = isDateKey(confirmed.day)
+        ? dateKeysByColumn.indexOf(confirmed.day)
+        : dayCodesByColumn.indexOf(confirmed.day as DayCode);
       if (col !== -1) {
         placements.push({
           scheduleId: schedule.id,
@@ -170,8 +160,10 @@ export function buildCalendarBoardData(
       continue;
     }
 
-    dayCodesByColumn.forEach((colDayCode, col) => {
-      if (!candidateDays.includes(colDayCode)) return;
+    days.forEach((_, col) => {
+      const matchesDate = candidateDays.includes(dateKeysByColumn[col]);
+      const matchesDayCode = candidateDays.includes(dayCodesByColumn[col]);
+      if (!matchesDate && !matchesDayCode) return;
       placements.push({
         scheduleId: schedule.id,
         title: schedule.title,

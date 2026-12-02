@@ -1,7 +1,7 @@
 import type { PublicSchedule } from "@/lib/schedules/store";
-import type { DayCode } from "@/types/schedule";
+import type { DayCode, ScheduleDayKey } from "@/types/schedule";
+import { isScheduleDayKey, sortDayKeys } from "./format";
 
-const VALID_DAYS: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
 const DEFAULT_CLONE_DAYS: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI"];
 const MAX_TITLE_LENGTH = 80;
 
@@ -10,7 +10,7 @@ export interface ScheduleDraftPreset {
   sourceTitle: string;
   title: string;
   durationMinutes: number;
-  candidateDays: DayCode[];
+  candidateDays: ScheduleDayKey[];
   candidateStartHour: number;
   candidateEndHour: number;
   selectedSlots: string[];
@@ -53,17 +53,19 @@ function buildDefaultWeekdaySlotKeys(): string[] {
 }
 
 /**
- * 후보 요일과 시간 범위를 CreateScheduleClient 그리드 슬롯 키("DAY-HOUR") 배열로 변환한다.
+ * 후보 날짜/요일과 시간 범위를 CreateScheduleClient 그리드 슬롯 키("DAY-HOUR") 배열로 변환한다.
  * 그리드 범위(8~22시) 밖은 클램핑하며, 유효한 슬롯이 없으면 기본 평일 9~18시를 반환한다.
  */
 export function buildClonedSlotKeys(
-  candidateDays: readonly DayCode[],
+  candidateDays: readonly ScheduleDayKey[],
   startHour: number,
   endHour: number,
   gridMinHour = 8,
   gridMaxHour = 22,
 ): string[] {
-  const uniqueDays = VALID_DAYS.filter((day) => candidateDays.includes(day));
+  const uniqueDays = sortDayKeys(
+    candidateDays.filter((day): day is ScheduleDayKey => isScheduleDayKey(day)),
+  );
   const clampedStart = Math.max(gridMinHour, Math.floor(startHour));
   const clampedEnd = Math.min(gridMaxHour, Math.ceil(endHour));
 

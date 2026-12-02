@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import type { DayCode } from "@/types/schedule";
+import type { DayCode, ScheduleDayKey } from "@/types/schedule";
 import {
   applyRectDragSelection,
   computeRectSlotKeys,
@@ -9,13 +9,20 @@ import {
 } from "../grid-drag";
 
 const WEEKDAYS: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI"];
+const DATE_DAYS: ScheduleDayKey[] = ["2026-12-05", "2026-12-06", "2026-12-07"];
 const HOURS = [9, 10, 11, 12, 13, 14];
 
 describe("parseSlotKey / makeSlotKey", () => {
   test("유효한 슬롯 키를 파싱하고 잘못된 키는 null을 반환한다", () => {
     expect(makeSlotKey("MON", 9)).toBe("MON-9");
+    expect(makeSlotKey("2026-12-05", 19)).toBe("2026-12-05-19");
     expect(parseSlotKey("MON-9")).toEqual({ day: "MON", hour: 9 });
     expect(parseSlotKey("SUN-23")).toEqual({ day: "SUN", hour: 23 });
+    expect(parseSlotKey("2026-12-05-19")).toEqual({
+      day: "2026-12-05",
+      hour: 19,
+    });
+    expect(parseSlotKey("2026-02-30-19")).toBeNull();
     expect(parseSlotKey("MON-24")).toBeNull();
     expect(parseSlotKey("INVALID-10")).toBeNull();
     expect(parseSlotKey("")).toBeNull();
@@ -152,5 +159,39 @@ describe("formatDragRangeLabel", () => {
         mode: "deselect",
       }),
     ).toBe("월~수 · 10:00~14:00 해제 중");
+
+    expect(
+      computeRectSlotKeys({
+        days: DATE_DAYS,
+        hours: [18, 19, 20],
+        anchorKey: "2026-12-05-18",
+        currentKey: "2026-12-06-19",
+      }),
+    ).toEqual([
+      "2026-12-05-18",
+      "2026-12-05-19",
+      "2026-12-06-18",
+      "2026-12-06-19",
+    ]);
+
+    expect(
+      formatDragRangeLabel({
+        days: DATE_DAYS,
+        hours: [18, 19, 20],
+        anchorKey: "2026-12-05-18",
+        currentKey: "2026-12-05-19",
+        mode: "select",
+      }),
+    ).toBe("12/5(토) · 18:00~20:00 선택 중");
+
+    expect(
+      formatDragRangeLabel({
+        days: DATE_DAYS,
+        hours: [18, 19, 20],
+        anchorKey: "2026-12-05-18",
+        currentKey: "2026-12-07-19",
+        mode: "select",
+      }),
+    ).toBe("12/5(토)~12/7(월) · 18:00~20:00 선택 중");
   });
 });

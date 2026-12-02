@@ -56,4 +56,17 @@ describe("manualAdapter — ManualCalendarAdapter class direct usage", () => {
     expect(result[0].startAt.getHours()).toBe(9);
     expect(result[0].endAt.getHours()).toBe(11);
   });
+
+  test("특정 날짜(DateKey) 슬롯은 해당 날짜의 로컬 시각으로 변환한다", () => {
+    const result = manualSlotsToFreeEvents([
+      { day: "2026-12-05", startHour: 18, endHour: 20 },
+    ]);
+
+    expect(result).toHaveLength(1);
+    expect(result[0].startAt.getFullYear()).toBe(2026);
+    expect(result[0].startAt.getMonth()).toBe(11);
+    expect(result[0].startAt.getDate()).toBe(5);
+    expect(result[0].startAt.getHours()).toBe(18);
+    expect(result[0].endAt.getHours()).toBe(20);
+  });
 });

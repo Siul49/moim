@@ -1,5 +1,5 @@
-import type { DayCode, TimeSlot } from "@/types/schedule";
-import { DAY_ORDER } from "./format";
+import type { ScheduleDayKey, TimeSlot } from "@/types/schedule";
+import { compareDayKeys, sortDayKeys } from "./format";
 
 export interface NamedParticipantAvailability {
   id?: string;
@@ -17,7 +17,7 @@ export interface FallbackSlotRecommendation {
 
 export interface FindFallbackSlotsInput {
   participants: NamedParticipantAvailability[];
-  candidateDays: DayCode[];
+  candidateDays: ScheduleDayKey[];
   candidateStartHour: number;
   candidateEndHour: number;
   durationMinutes?: number;
@@ -54,9 +54,7 @@ export function findBestFallbackSlots(
     return [];
   }
 
-  const orderedDays = Array.from(new Set(candidateDays)).sort(
-    (a, b) => DAY_ORDER.indexOf(a) - DAY_ORDER.indexOf(b),
-  );
+  const orderedDays = sortDayKeys(candidateDays);
 
   const hourAvailability = buildHourAvailabilityMap(
     participants,
@@ -97,8 +95,7 @@ export function findBestFallbackSlots(
     if (durationDiff !== 0) {
       return durationDiff;
     }
-    const dayDiff =
-      DAY_ORDER.indexOf(a.slot.day) - DAY_ORDER.indexOf(b.slot.day);
+    const dayDiff = compareDayKeys(a.slot.day, b.slot.day);
     if (dayDiff !== 0) {
       return dayDiff;
     }
@@ -144,11 +141,11 @@ export function findBestFallbackSlots(
 
 function buildHourAvailabilityMap(
   participants: NamedParticipantAvailability[],
-  orderedDays: DayCode[],
+  orderedDays: ScheduleDayKey[],
   candidateStartHour: number,
   candidateEndHour: number,
-): Map<DayCode, Map<number, number[]>> {
-  const result = new Map<DayCode, Map<number, number[]>>();
+): Map<ScheduleDayKey, Map<number, number[]>> {
+  const result = new Map<ScheduleDayKey, Map<number, number[]>>();
 
   for (const day of orderedDays) {
     const dayMap = new Map<number, number[]>();
@@ -172,11 +169,11 @@ function buildHourAvailabilityMap(
 }
 
 function collectMaximalCandidates(
-  orderedDays: DayCode[],
+  orderedDays: ScheduleDayKey[],
   candidateStartHour: number,
   candidateEndHour: number,
   totalCount: number,
-  hourAvailability: Map<DayCode, Map<number, number[]>>,
+  hourAvailability: Map<ScheduleDayKey, Map<number, number[]>>,
   requiredHours: number,
 ): CandidateBlock[] {
   const candidates: CandidateBlock[] = [];

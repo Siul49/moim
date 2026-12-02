@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent, PointerEvent } from "react";
-import type { DayCode } from "@/types/schedule";
+import type { ScheduleDayKey } from "@/types/schedule";
 import {
   applyRectDragSelection,
   computeRectSlotKeys,
@@ -12,7 +12,7 @@ import {
 } from "@/lib/scheduling/grid-drag";
 
 export interface UseGridDragSelectionOptions {
-  days: readonly DayCode[];
+  days: readonly ScheduleDayKey[];
   hours: readonly number[];
   selected: readonly string[];
   onChange: (nextSelected: string[]) => void;

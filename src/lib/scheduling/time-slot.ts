@@ -6,21 +6,12 @@
  * 본 모듈은 입력 형태를 그대로 보존한 채 정렬·병합만 책임진다.
  */
 
-import type { DayCode, DateTimeSlot, TimeSlot } from "@/types/schedule";
-
-const DAY_ORDER: Record<DayCode, number> = {
-  MON: 0,
-  TUE: 1,
-  WED: 2,
-  THU: 3,
-  FRI: 4,
-  SAT: 5,
-  SUN: 6,
-};
+import type { DateTimeSlot, TimeSlot } from "@/types/schedule";
+import { compareDayKeys } from "./format";
 
 export function sortSlots(slots: TimeSlot[]): TimeSlot[] {
   return [...slots].sort((a, b) => {
-    const dayDiff = DAY_ORDER[a.day] - DAY_ORDER[b.day];
+    const dayDiff = compareDayKeys(a.day, b.day);
     if (dayDiff !== 0) return dayDiff;
     return a.startHour - b.startHour;
   });
