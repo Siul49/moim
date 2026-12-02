@@ -1,9 +1,7 @@
 /**
  * 시간 슬롯 유틸리티 — 정렬과 병합
  *
- * 요일+정수 시간(`TimeSlot`)과 절대 시각(`DateTimeSlot`) 두 형태 모두를 지원한다.
- * 두 표현 사이의 변환은 어댑터 계층(`@/lib/calendar/adapters`)에서 수행하며,
- * 본 모듈은 입력 형태를 그대로 보존한 채 정렬·병합만 책임진다.
+ * 날짜/요일+정수 시간(`TimeSlot`)과 절대 시각(`DateTimeSlot`) 두 형태 모두를 지원한다.
  */
 
 import type { DateTimeSlot, TimeSlot } from "@/types/schedule";

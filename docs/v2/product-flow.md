@@ -36,7 +36,7 @@ MOIM은 **로그인 없이 15초 만에 특정 날짜(`YYYY-MM-DD`) 후보 모�
 
 ## 4. 4단계 실행 로드맵
 
-- **Phase 1 (도메인·API·유틸 기반 전환)**: DB 스키마 변경 없이 `ScheduleDayKey = DayCode | DateKey`를 도입해 포맷·정렬·드래그·대안 추천·확정 캘린더·OG·API 스키마·스토어·대시보드가 특정 날짜(`YYYY-MM-DD`)를 1급 지원하도록 전환하고 단위 테스트를 보강한다.
-- **Phase 2 (진입·생성 흐름 단순화)**: `middleware.ts`에서 `/schedule/create` 로그인 보호를 해제하고, 캘린더 연동 단계를 뺀 1화면 날짜 선택 생성 UI와 단순화된 랜딩·상단 네비게이션을 적용한다.
-- **Phase 3 (모임방 정리)**: 가짜 시간표 사진 스캔과 비핵심 외부 연동을 제거하고, 참여자 응답 제출 후 수정·재제출 흐름을 명확하게 정리한다.
-- **Phase 4 (비핵심 코드 정리 및 E2E 재정비)**: 미사용 `api/naver/*`·내부 페이지·관련 데드 코드를 정리하고, A방향 단일 흐름 기준으로 E2E 테스트 시나리오를 갱신한다.
+- **Phase 1 (완료 · 도메인·API·유틸 기반 전환)**: DB 스키마 변경 없이 `ScheduleDayKey = DayCode | DateKey`를 도입해 포맷·정렬·드래그·대안 추천·확정 캘린더·OG·API 스키마·스토어·대시보드가 특정 날짜(`YYYY-MM-DD`)를 1급 지원하도록 전환하고 단위 테스트를 보강했다.
+- **Phase 2 (완료 · 진입·생성 흐름 단순화)**: `middleware.ts`에서 `/schedule/create` 로그인 보호를 해제하고, 캘린더 연동 단계를 뺀 1화면 날짜 선택 생성 UI(`DateCalendarPicker`)와 단순화된 랜딩·상단 네비게이션을 적용했다.
+- **Phase 3 (완료 · 모임방 정리)**: 가짜 시간표 사진 스캔과 비핵심 외부 연동을 제거하고, 참여자 응답 제출 후 수정·재제출 및 즉시 결과 전환 흐름을 정리했다.
+- **Phase 4 (완료 · 비핵심 코드 정리 및 E2E 재정비)**: 미사용 `api/naver/*`·`api/google/*`·`api/icloud/*`·`api/calendar/*`·`api/everytime/*`·`/calendar/connect`·`/dev-hub`·`/reference`와 관련 데드 코드를 제거하고, 설정 화면을 프로필 단일 카드로 단순화한 뒤 A방향 기준 E2E(`host-flow`, `participant-flow`, `auth-dashboard`)로 재정비했다.
