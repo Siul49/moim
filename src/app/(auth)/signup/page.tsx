@@ -168,7 +168,7 @@ export default function SignupPage() {
                 onBlockedInApp={() => setHighlightInApp(true)}
               />
               <SocialButton type="naver" label="네이버로 시작하기" />
-              <SocialButton type="apple" label="iCloud로 시작하기" dark />
+              <SocialButton type="apple" label="Apple로 시작하기" dark />
             </div>
 
             <div className="my-8 h-px bg-brand-border-gray" />

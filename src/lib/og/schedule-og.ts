@@ -191,15 +191,16 @@ export function buildScheduleOgViewModel(
       isFallback: true,
       status: "open",
       badgeLabel: "MOIM 일정 초대",
-      eyebrow: "AI 스마트 일정 조율",
-      title: "모두의 빈 시간을 한 번에 모아보세요",
-      daysSummary: "요일·시간 자동 매칭",
-      timeRangeLabel: "캘린더·에브리타임 연동",
-      durationLabel: "30초 응답",
-      participantLabel: "로그인 없이 바로 참여",
+      eyebrow: "무로그인 단톡방 약속 조율",
+      title: "날짜만 고르고 링크를 보내세요",
+      daysSummary: "특정 날짜·시간 선택",
+      timeRangeLabel: "모바일 드래그 15초 입력",
+      durationLabel: "로그인 불필요",
+      participantLabel: "추천·대안 시간 자동 집계",
       confirmedTimeLabel: null,
       ctaLabel: "가능 시간 입력하기",
-      footerHint: "링크 하나로 참여자 가능 시간을 모아 최적 시간을 추천합니다",
+      footerHint:
+        "링크 하나로 참여자 가능 시간을 모아 확정·공지·캘린더 저장까지 끝냅니다",
     };
   }
 

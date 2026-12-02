@@ -43,7 +43,7 @@ const TERMS_DATA: Record<TermsKey, { title: string; content: string }> = {
 
 2. 개인정보 수집 및 이용 목적
 - 서비스 가입 의사 확인 및 본인 식별
-- 일정 생성 및 참여 연동 (iCloud, Google 등 외부 캘린더 연동 목적)
+- 모임 생성·참여 내역 보관 및 대시보드 관리
 - 불량 회원의 부정 이용 방지와 비인가 사용 방지
 
 3. 개인정보 보유 및 이용 기간
