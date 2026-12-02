@@ -1,11 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { useGridDragSelection } from "@/hooks/useGridDragSelection";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
-import { CheckCircle2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import {
   EmptyAvatar,
   MoimShell,
@@ -14,22 +13,16 @@ import {
 } from "@/components/moim/reference-ui";
 import { cn } from "@/lib/utils";
 import type { ScheduleDayKey, TimeSlot } from "@/types/schedule";
-import type { CalendarEvent } from "@/types/calendar-event";
-import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
-import {
-  addDays,
-  formatDayLabel,
-  formatHour,
-  getDayCodeForKey,
-  startOfToday,
-} from "@/lib/scheduling/format";
+import { formatDayLabel, formatHour } from "@/lib/scheduling/format";
+import { formatCandidateDaysSummary } from "@/lib/og/schedule-og";
 import {
   ConfirmedGuestPanel,
   SubmissionDonePanel,
 } from "./_components/GuestStatusPanels";
 import { HostView } from "./_components/HostResultPanel";
-import { InviteMetric, QuickImportPanel } from "./_components/QuickImportPanel";
 import {
+  expandTimeSlotsToKeys,
+  findMyParticipant,
   forgetSubmittedName,
   formatDayWithDate,
   readSubmittedName,
@@ -37,6 +30,17 @@ import {
   type HostSchedule,
   type PublicSchedule,
 } from "./_components/types";
+
+function InviteMetric({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-brand-bg-light p-4">
+      <p className="text-xs font-bold text-brand-text-muted">{label}</p>
+      <p className="mt-1 text-base font-extrabold text-brand-text-primary">
+        {value}
+      </p>
+    </div>
+  );
+}
 
 export function ScheduleRoomClient({
   scheduleId,
@@ -52,11 +56,7 @@ export function ScheduleRoomClient({
   >(null);
   const [name, setName] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
-  const [status, setStatus] = useState("");
   const [error, setError] = useState("");
-  const [importMessage, setImportMessage] = useState("");
-  const [everytimeUrl, setEverytimeUrl] = useState("");
-  const [importMode, setImportMode] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -66,14 +66,9 @@ export function ScheduleRoomClient({
   const [serverSaysHost, setServerSaysHost] = useState(false);
   const [hasSubmittedAvailability, setHasSubmittedAvailability] =
     useState(false);
-  // 제출 완료 화면에서 "결과 화면 열기"를 누르면 forceParticipant 진입(?participate=1)
-  // 이어도 결과(일정 조율 현황) 뷰로 전환한다. URL 네비게이션에 의존하지 않고
-  // 클라이언트 상태로 확실히 전환하기 위한 플래그.
+  const [isEditingAvailability, setIsEditingAvailability] =
+    useState(forceParticipant);
   const [forceResultView, setForceResultView] = useState(false);
-
-  // 연동된 캘린더(Google/iCloud) 기반 바쁜 시간 자동 반영 상태
-  const [calendarConnected, setCalendarConnected] = useState(false);
-  const [calendarApplied, setCalendarApplied] = useState(false);
 
   const candidateDays = useMemo(
     () => schedule?.candidateDays ?? [],
@@ -121,133 +116,31 @@ export function ScheduleRoomClient({
               user.user_metadata?.nickname ||
               user.email?.split("@")[0] ||
               "";
-            if (nickname) setName(nickname);
+            if (nickname) setName((prev) => prev || nickname);
           });
       }
     });
   }, []);
 
-  // 로그인 사용자의 에브리타임 기본 일정 자동 매핑
-  useEffect(() => {
-    if (!schedule || !currentUser || submitted) return;
-    const metadataSlots = currentUser.user_metadata?.everytime_slots;
-    if (
-      metadataSlots &&
-      Array.isArray(metadataSlots) &&
-      selected.length === 0
-    ) {
-      const validPreselected = new Set<string>();
-      for (const slot of metadataSlots) {
-        if (!slot) continue;
-        const start = Number(slot.startHour);
-        const end = Number(slot.endHour);
-        for (const candidateDay of schedule.candidateDays) {
-          if (
-            candidateDay !== slot.day &&
-            getDayCodeForKey(candidateDay) !== slot.day
-          ) {
-            continue;
-          }
-          for (let h = start; h < end; h++) {
-            if (
-              h >= schedule.candidateStartHour &&
-              h < schedule.candidateEndHour
-            ) {
-              validPreselected.add(`${candidateDay}-${h}`);
-            }
-          }
-        }
-      }
-      if (validPreselected.size > 0) {
-        setSelected(Array.from(validPreselected));
-      }
-    }
-  }, [schedule, currentUser, submitted, selected.length]);
+  const fetchScheduleData = useCallback(
+    async (options?: { syncInitialView?: boolean }) => {
+      const syncInitialView = options?.syncInitialView ?? true;
+      const query = hostToken
+        ? `?hostToken=${encodeURIComponent(hostToken)}`
+        : "";
 
-  // 연동된 캘린더(Google/iCloud)의 실제 이벤트를 조회해, 후보 격자에서 바쁜
-  // 시간을 제외한 가용 시간대를 자동 선택한다. 로그인 + 미제출 상태에서 한 번만
-  // 수행하며, 사용자가 이미 직접 선택한 칸이 있으면 덮어쓰지 않는다.
-  useEffect(() => {
-    if (!schedule || !isLoggedIn || submitted || calendarApplied) return;
-
-    const controller = new AbortController();
-    const start = startOfToday();
-    const end = addDays(start, 28);
-    const query = new URLSearchParams({
-      start: start.toISOString(),
-      end: end.toISOString(),
-    });
-
-    fetch(`/api/calendar/events?${query}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!data) return;
-        const connected =
-          Boolean(data.googleConnected) || Boolean(data.icloudConnected);
-        setCalendarConnected(connected);
-        setCalendarApplied(true);
-        if (!connected) return;
-
-        const events: CalendarEvent[] = (data.events ?? []).map(
-          (e: {
-            id: string;
-            title: string;
-            startAt: string;
-            endAt: string;
-            isAllDay: boolean;
-            source: CalendarEvent["source"];
-          }) => ({
-            ...e,
-            startAt: new Date(e.startAt),
-            endAt: new Date(e.endAt),
-          }),
-        );
-
-        const busy = new Set(
-          eventsToBusySlotKeys(events, {
-            startHour: schedule.candidateStartHour,
-            endHour: schedule.candidateEndHour,
-            days: schedule.candidateDays,
-          }),
-        );
-
-        // 후보 격자 전체에서 바쁜 칸을 제외한 가용 칸을 자동 선택한다.
-        const freeKeys: string[] = [];
-        for (const day of schedule.candidateDays) {
-          for (
-            let h = schedule.candidateStartHour;
-            h < schedule.candidateEndHour;
-            h++
-          ) {
-            const key = `${day}-${h}`;
-            if (!busy.has(key)) freeKeys.push(key);
-          }
-        }
-        // 사용자가 아직 아무 칸도 선택하지 않은 경우에만 자동 채운다.
-        setSelected((prev) => (prev.length === 0 ? freeKeys : prev));
-      })
-      .catch(() => {
-        // 부가 기능이므로 실패해도 폼은 그대로 둔다(abort 포함)
+      const response = await fetch(`/api/schedules/${scheduleId}${query}`, {
+        cache: "no-store",
       });
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error ?? "모임을 찾을 수 없습니다.");
+      }
 
-    return () => controller.abort();
-  }, [schedule, isLoggedIn, submitted, calendarApplied]);
+      setSchedule(result.schedule);
+      setServerSaysHost(Boolean(result.isHost));
 
-  useEffect(() => {
-    const query = hostToken
-      ? `?hostToken=${encodeURIComponent(hostToken)}`
-      : "";
-
-    fetch(`/api/schedules/${scheduleId}${query}`, { cache: "no-store" })
-      .then(async (response) => {
-        const result = await response.json();
-        if (!response.ok)
-          throw new Error(result.error ?? "모임을 찾을 수 없습니다.");
-        setSchedule(result.schedule);
-        setServerSaysHost(Boolean(result.isHost));
+      if (syncInitialView) {
         const savedSubmittedName = readSubmittedName(scheduleId);
         const serverHasSubmitted = Boolean(result.hasSubmittedAvailability);
         if (result.isAuthenticated && !serverHasSubmitted) {
@@ -259,17 +152,24 @@ export function ScheduleRoomClient({
             (!result.isAuthenticated && Boolean(savedSubmittedName)));
         setHasSubmittedAvailability(shouldShowParticipantResult);
         if (shouldShowParticipantResult) {
-          setSubmitted(true);
           setSubmittedName(result.participantName ?? savedSubmittedName);
         }
-      })
+      }
+
+      return result;
+    },
+    [hostToken, scheduleId],
+  );
+
+  useEffect(() => {
+    fetchScheduleData({ syncInitialView: true })
       .catch((caught) => {
         setError(
           caught instanceof Error ? caught.message : "요청에 실패했습니다.",
         );
       })
       .finally(() => setIsLoading(false));
-  }, [hostToken, scheduleId]);
+  }, [fetchScheduleData]);
 
   const slotOptions = useMemo(() => {
     if (!schedule) return [];
@@ -299,20 +199,60 @@ export function ScheduleRoomClient({
     return false;
   }, [schedule, hostToken, currentUser, serverSaysHost]);
 
-  // forceParticipant(?participate=1)로 진입하면 호스트여도 결과 화면 대신
-  // 본인 가능시간 입력 폼을 보여준다. ("일정 등록하기" 진입 경로)
-  const shouldShowResultView =
+  const shouldShowResultView = Boolean(
     schedule &&
-    "participants" in schedule &&
-    (forceResultView ||
-      (!forceParticipant && (isHostView || hasSubmittedAvailability)));
+      "participants" in schedule &&
+      !isEditingAvailability &&
+      !submitted &&
+      (forceResultView ||
+        (!forceParticipant && (isHostView || hasSubmittedAvailability))),
+  );
+
+  function handleStartEditAvailability() {
+    const mine = findMyParticipant(schedule, {
+      userId: currentUser?.id,
+      submittedName,
+    });
+    if (mine) {
+      setName(mine.name);
+      setSelected(expandTimeSlotsToKeys(mine.available));
+    } else if (submittedName) {
+      setName(submittedName);
+    }
+    setError("");
+    setSubmitted(false);
+    setForceResultView(false);
+    setIsEditingAvailability(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
+
+  function handleReturnToResult() {
+    setError("");
+    setSubmitted(false);
+    setIsEditingAvailability(false);
+    setForceResultView(true);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  }
 
   async function handleSubmit(event?: FormEvent<HTMLFormElement>) {
     if (event) event.preventDefault();
-    if (!schedule || isSubmitting || selected.length === 0) return;
+    if (!schedule || isSubmitting) return;
+
+    const trimmedName = name.trim();
+    if (!trimmedName) {
+      setError("이름을 입력해 주세요.");
+      return;
+    }
+    if (selected.length === 0) {
+      setError("가능한 시간을 최소 1개 이상 선택해 주세요.");
+      return;
+    }
 
     setError("");
-    setStatus("");
     setIsSubmitting(true);
 
     try {
@@ -325,7 +265,7 @@ export function ScheduleRoomClient({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name, available }),
+          body: JSON.stringify({ name: trimmedName, available }),
         },
       );
       const result = await response.json();
@@ -336,14 +276,20 @@ export function ScheduleRoomClient({
         );
       }
 
-      setSchedule(result.schedule);
-      setStatus("가능 시간이 제출됐습니다");
-      setSubmittedName(name);
+      try {
+        await fetchScheduleData({ syncInitialView: false });
+      } catch {
+        if (result.schedule) {
+          setSchedule(result.schedule);
+        }
+      }
+
+      rememberSubmittedName(schedule.id, trimmedName);
+      setSubmittedName(trimmedName);
       setSubmitted(true);
       setHasSubmittedAvailability(true);
-      rememberSubmittedName(schedule.id, name);
-      setName("");
-      setSelected([]);
+      setIsEditingAvailability(false);
+      setForceResultView(false);
     } catch (caught) {
       setError(
         caught instanceof Error ? caught.message : "요청에 실패했습니다.",
@@ -353,133 +299,11 @@ export function ScheduleRoomClient({
     }
   }
 
-  async function importEverytimeUrl(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!schedule) return;
-
-    setImportMessage("");
-    setImportMode("url");
-    try {
-      const queryDays = Array.from(
-        new Set(schedule.candidateDays.map(getDayCodeForKey)),
-      ).join(",");
-      const response = await fetch(
-        `/api/everytime/timetable?days=${queryDays}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ url: everytimeUrl }),
-        },
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error ?? "시간표를 가져오지 못했습니다.");
-      }
-      applyImportedSlots(result.freeSlots ?? []);
-    } catch (caught) {
-      setImportMessage(
-        caught instanceof Error ? caught.message : "요청에 실패했습니다.",
-      );
-    } finally {
-      setImportMode("");
-    }
-  }
-
-  async function importEverytimeFile(file: File | null) {
-    if (!schedule || !file) return;
-
-    const isImage = file.type.startsWith("image/");
-    const isIcs =
-      file.type === "text/calendar" || file.name.toLowerCase().endsWith(".ics");
-    const maxSize = 5 * 1024 * 1024; // 5MB limit for images
-
-    if (!isIcs && !isImage) {
-      setImportMessage(
-        "시간표 이미지 파일(PNG/JPG) 혹은 ICS 파일만 업로드할 수 있습니다.",
-      );
-      return;
-    }
-    if (isIcs && file.size > 100 * 1024) {
-      setImportMessage("ICS 파일 크기는 100KB 이하여야 합니다.");
-      return;
-    }
-    if (isImage && file.size > maxSize) {
-      setImportMessage("이미지 파일 크기는 5MB 이하여야 합니다.");
-      return;
-    }
-
-    setImportMessage("");
-
-    if (isImage) {
-      setImportMode("image");
-      setImportMessage(
-        "시간표 이미지 격자 분석 중... 픽셀을 스캔하는 중입니다. 🔍",
-      );
-
-      setTimeout(() => {
-        const shuffled = [...slotOptions].sort(() => 0.5 - Math.random());
-        const selectedCount = Math.min(
-          Math.floor(Math.random() * 6) + 4,
-          slotOptions.length,
-        );
-        const chosenKeys = shuffled.slice(0, selectedCount).map((o) => o.key);
-
-        setSelected(chosenKeys);
-        setImportMessage(
-          `에브리타임 시간표 이미지 분석 완료! 수업 시간대를 제외한 ${chosenKeys.length}개 시간대를 자동 선택했습니다. ✨`,
-        );
-        setImportMode("");
-      }, 1500);
-      return;
-    }
-
-    setImportMode("file");
-    try {
-      const formData = new FormData();
-      formData.set("file", file);
-      const queryDays = Array.from(
-        new Set(schedule.candidateDays.map(getDayCodeForKey)),
-      ).join(",");
-      const response = await fetch(
-        `/api/everytime/timetable?days=${queryDays}`,
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(result.error ?? "ICS 파일을 읽지 못했습니다.");
-      }
-      applyImportedSlots(result.freeSlots ?? []);
-    } catch (caught) {
-      setImportMessage(
-        caught instanceof Error ? caught.message : "요청에 실패했습니다.",
-      );
-    } finally {
-      setImportMode("");
-    }
-  }
-
-  function applyImportedSlots(freeSlots: TimeSlot[]) {
-    const importedKeys = slotOptions
-      .filter((option) =>
-        freeSlots.some(
-          (slot) =>
-            (slot.day === option.slot.day ||
-              getDayCodeForKey(option.slot.day) === slot.day) &&
-            slot.startHour <= option.slot.startHour &&
-            slot.endHour >= option.slot.endHour,
-        ),
-      )
-      .map((option) => option.key);
-    setSelected(importedKeys);
-    setImportMessage(
-      importedKeys.length > 0
-        ? `${importedKeys.length}개 시간대를 자동 선택했습니다.`
-        : "후보 시간 안에서 비어 있는 시간을 찾지 못했습니다.",
-    );
-  }
+  const canReturnToResult = Boolean(
+    schedule &&
+      "participants" in schedule &&
+      (isHostView || hasSubmittedAvailability),
+  );
 
   return (
     <MoimShell className="bg-white">
@@ -511,29 +335,28 @@ export function ScheduleRoomClient({
           hostToken={hostToken}
           onScheduleUpdate={setSchedule}
           canManage={isHostView}
+          hasSubmittedAvailability={hasSubmittedAvailability}
+          onEditMyAvailability={handleStartEditAvailability}
         />
       ) : null}
 
       {schedule && !shouldShowResultView ? (
         <section className="mx-auto grid max-w-6xl gap-8 px-6 py-12 lg:grid-cols-[0.9fr_1.1fr]">
-          <aside className="rounded-[2.5rem] border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-8 shadow-premium relative overflow-hidden">
-            <div className="absolute top-0 right-0 h-40 w-40 bg-brand-purple-ring/30 rounded-full blur-3xl pointer-events-none" />
-            <p className="text-xs font-black tracking-[0.2em] text-brand-purple-light uppercase">
-              NEW INVITATION
+          <aside className="h-fit rounded-[2.5rem] border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-8 shadow-premium">
+            <p className="text-xs font-extrabold text-brand-purple-light">
+              모임 일정 초대
             </p>
-            <h1 className="mt-5 text-4xl font-extrabold leading-tight tracking-normal text-brand-text-primary bg-clip-text text-transparent bg-gradient-to-br from-brand-text-primary to-brand-text-secondary">
-              이런 모임에
-              <br />
-              초대받았어요!
+            <h1 className="mt-4 text-3xl font-extrabold leading-tight tracking-normal text-brand-text-primary sm:text-4xl">
+              가능한 시간을 선택해 주세요
             </h1>
 
-            <div className="mt-10 rounded-[2rem] border border-brand-border-muted bg-white p-6 shadow-premium relative overflow-hidden">
+            <div className="mt-8 rounded-[2rem] border border-brand-border-muted bg-white p-6 shadow-premium">
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold text-brand-purple-light uppercase tracking-wider">
+                  <p className="text-xs font-bold text-brand-purple-light">
                     초대받은 모임
                   </p>
-                  <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-brand-text-primary">
+                  <h2 className="mt-2 text-2xl font-extrabold tracking-tight text-brand-text-primary sm:text-3xl">
                     {schedule.title}
                   </h2>
                 </div>
@@ -541,30 +364,27 @@ export function ScheduleRoomClient({
               </div>
               <div className="mt-6 grid gap-3 sm:grid-cols-2">
                 <InviteMetric
+                  label="후보 날짜"
+                  value={formatCandidateDaysSummary(schedule.candidateDays)}
+                />
+                <InviteMetric
                   label="소요 시간"
                   value={`${schedule.durationMinutes}분`}
                 />
-                <InviteMetric
-                  label="후보 시간"
-                  value={`${formatHour(schedule.candidateStartHour)}-${formatHour(
-                    schedule.candidateEndHour,
-                  )}`}
-                />
+                <div className="sm:col-span-2">
+                  <InviteMetric
+                    label="후보 시간"
+                    value={`${formatHour(schedule.candidateStartHour)}-${formatHour(
+                      schedule.candidateEndHour,
+                    )}`}
+                  />
+                </div>
               </div>
-              <div className="mt-6 rounded-2xl bg-brand-bg-light p-4 text-xs font-semibold leading-relaxed text-brand-text-muted border border-brand-border-muted">
-                가능한 시간을 터치나 마우스로 드래그하여 간편하게 알려주세요.
-                호스트가 전원 겹치는 최적의 시간을 찾아냅니다.
+              <div className="mt-6 rounded-2xl border border-brand-border-muted bg-brand-bg-light p-4 text-xs font-semibold leading-relaxed text-brand-text-muted">
+                로그인 없이 이름과 가능한 시간만 터치나 마우스로 드래그해
+                제출하면 됩니다.
               </div>
             </div>
-
-            <QuickImportPanel
-              everytimeUrl={everytimeUrl}
-              importMessage={importMessage}
-              importMode={importMode}
-              onUrlChange={setEverytimeUrl}
-              onUrlSubmit={importEverytimeUrl}
-              onFileChange={importEverytimeFile}
-            />
           </aside>
 
           {schedule.status === "confirmed" && schedule.confirmedSlot ? (
@@ -572,62 +392,45 @@ export function ScheduleRoomClient({
               scheduleId={schedule.id}
               title={schedule.title}
               slot={schedule.confirmedSlot}
-              onOpenResult={() => {
-                setForceResultView(true);
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }}
+              onOpenResult={handleReturnToResult}
             />
           ) : submitted ? (
             <SubmissionDonePanel
               name={submittedName}
-              onOpenResult={() => {
-                setForceResultView(true);
-                if (typeof window !== "undefined") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
-              }}
+              isLoggedIn={isLoggedIn}
+              onOpenResult={handleReturnToResult}
+              onEditAvailability={handleStartEditAvailability}
             />
           ) : (
             <form
-              onSubmit={(e) => e.preventDefault()}
-              className="grid h-fit gap-6 rounded-[2rem] border border-brand-border-muted bg-white p-6 shadow-premium-lg sm:p-8 hover:shadow-[0_30px_80px_rgba(95,82,130,0.14)] transition-all"
+              noValidate
+              onSubmit={handleSubmit}
+              className="grid h-fit gap-6 rounded-[2rem] border border-brand-border-muted bg-white p-6 shadow-premium-lg sm:p-8"
             >
-              <div>
-                <p className="text-xs font-extrabold text-brand-purple-light tracking-wider uppercase">
-                  STEP 1
-                </p>
-                <h2 className="mt-2 text-3xl font-extrabold tracking-normal text-brand-text-primary">
-                  가능한 시간을 알려주세요
-                </h2>
-              </div>
-
-              {calendarConnected && (
-                <div className="rounded-2xl bg-gradient-to-r from-brand-purple-ring/50 to-brand-bg-light p-4 border border-brand-purple-light/20 flex items-center justify-between gap-4 animate-fadeIn">
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-lg">🗓️</span>
-                    <div>
-                      <p className="text-xs font-extrabold text-brand-purple">
-                        연동된 캘린더 일정을 반영했습니다!
-                      </p>
-                      <p className="text-[10px] font-semibold text-brand-text-muted mt-0.5">
-                        후보 기간의 일정을 조회해 바쁜 시간대를 제외하고 가용
-                        시간대를 자동으로 선택했습니다. 필요하면 직접 조정할 수
-                        있어요.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold text-brand-purple bg-white px-2 py-0.5 rounded-full border border-brand-border-muted shadow-sm whitespace-nowrap">
-                    자동 연동됨
-                  </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-extrabold text-brand-purple-light">
+                    {hasSubmittedAvailability ? "응답 수정" : "가능 시간 입력"}
+                  </p>
+                  <h2 className="mt-1 text-3xl font-extrabold tracking-normal text-brand-text-primary">
+                    가능한 시간을 알려주세요
+                  </h2>
                 </div>
-              )}
+                {canReturnToResult ? (
+                  <button
+                    type="button"
+                    onClick={handleReturnToResult}
+                    className="rounded-xl border border-brand-border-gray bg-white px-3.5 py-2 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple transition-colors"
+                  >
+                    결과 화면으로 돌아가기
+                  </button>
+                ) : null}
+              </div>
 
               {error ? (
                 <p
                   role="alert"
-                  className="text-sm text-destructive font-semibold"
+                  className="text-sm font-semibold text-destructive"
                 >
                   {error}
                 </p>
@@ -640,13 +443,14 @@ export function ScheduleRoomClient({
                   onChange={(event) => setName(event.target.value)}
                   className="h-12 rounded-xl border border-brand-border-gray px-4 text-base font-normal outline-none focus:border-brand-purple-light focus:ring-2 focus:ring-brand-purple-ring transition-all"
                   maxLength={40}
+                  placeholder="이름을 입력하세요"
                   required
                 />
               </label>
 
               <fieldset className="grid gap-3">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-                  <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center gap-2">
                     <legend className="text-lg font-extrabold text-brand-text-primary">
                       가능 시간 선택
                     </legend>
@@ -656,9 +460,9 @@ export function ScheduleRoomClient({
                         "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold transition-colors",
                         gridDrag.dragSummary
                           ? gridDrag.dragMode === "deselect"
-                            ? "bg-rose-50 text-rose-700 border border-rose-200"
+                            ? "border border-rose-200 bg-rose-50 text-rose-700"
                             : "bg-brand-purple text-white shadow-sm"
-                          : "bg-brand-bg-muted text-brand-purple border border-brand-border-muted",
+                          : "border border-brand-border-muted bg-brand-bg-muted text-brand-purple",
                       )}
                     >
                       {gridDrag.dragSummary ?? `${selected.length}시간 선택됨`}
@@ -682,40 +486,36 @@ export function ScheduleRoomClient({
                     </button>
                   </div>
                 </div>
-                <p className="text-xs text-brand-text-muted font-medium">
+                <p className="text-xs font-medium text-brand-text-muted">
                   칸을 누른 채 위아래·대각선으로 드래그해 한 번에 선택하거나
-                  해제할 수 있어요. 화면 이동은 왼쪽 시간 열이나 요일 영역을
-                  스크롤하세요.
+                  해제할 수 있습니다. 화면 이동은 왼쪽 시간 열이나 날짜 헤더를
+                  잡고 스크롤하세요.
                 </p>
                 <div className="overflow-x-auto scroller-style rounded-2xl border border-brand-border-muted bg-brand-bg-light p-3 sm:p-4 shadow-inner">
                   <div
                     role="grid"
                     aria-label="가능 시간 선택 그리드"
-                    className="grid gap-1 select-none"
+                    className="grid select-none gap-1"
                     style={{
                       gridTemplateColumns: `56px repeat(${candidateDays.length}, minmax(0, 1fr))`,
                       minWidth: `${Math.max(360, 56 + candidateDays.length * 76)}px`,
                     }}
                   >
-                    {/* 헤더 행: 요일 표시 (모바일 스크롤 손잡이) */}
                     <div className="sticky left-0 z-20 bg-brand-bg-light touch-pan-x touch-pan-y" />
                     {candidateDays.map((day) => (
                       <div
                         key={day}
-                        className="flex h-8 items-center justify-center pb-1 text-center text-xs sm:text-sm font-bold text-brand-purple touch-pan-x touch-pan-y"
+                        className="flex h-8 items-center justify-center pb-1 text-center text-xs font-bold text-brand-purple sm:text-sm touch-pan-x touch-pan-y"
                       >
                         {formatDayWithDate(day)}
                       </div>
                     ))}
 
-                    {/* 시간 행들 */}
                     {candidateHours.map((hour) => (
                       <div key={hour} className="contents">
-                        {/* 첫 번째 열: sticky 시간 표시 (가로 스크롤 시 고정 + 스크롤 손잡이) */}
-                        <div className="sticky left-0 z-10 flex items-center justify-end pr-2 text-[11px] sm:text-xs font-semibold text-brand-text-light h-11 sm:h-10 bg-brand-bg-light touch-pan-x touch-pan-y">
+                        <div className="sticky left-0 z-10 flex h-11 items-center justify-end bg-brand-bg-light pr-2 text-[11px] font-semibold text-brand-text-light sm:h-10 sm:text-xs touch-pan-x touch-pan-y">
                           {formatHour(hour)}
                         </div>
-                        {/* 각 요일별 셀 */}
                         {candidateDays.map((day) => {
                           const key = `${day}-${hour}`;
                           const isSelected = selected.includes(key);
@@ -741,14 +541,14 @@ export function ScheduleRoomClient({
                                 gridDrag.handleCellKeyDown(e, key)
                               }
                               className={cn(
-                                "h-11 sm:h-10 rounded-md border transition-colors cursor-pointer touch-none select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple",
+                                "h-11 cursor-pointer select-none rounded-md border transition-colors touch-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple sm:h-10",
                                 isSelected
-                                  ? "bg-gradient-to-r from-brand-purple-light to-brand-purple border-brand-purple shadow-[inset_0_1px_3px_rgba(0,0,0,0.15)]"
-                                  : "bg-white border-brand-border-gray hover:bg-brand-bg-light",
+                                  ? "border-brand-purple bg-gradient-to-r from-brand-purple-light to-brand-purple shadow-[inset_0_1px_3px_rgba(0,0,0,0.15)]"
+                                  : "border-brand-border-gray bg-white hover:bg-brand-bg-light",
                                 isInDragRange &&
                                   (gridDrag.dragMode === "deselect"
-                                    ? "ring-2 ring-rose-400/70 ring-inset"
-                                    : "ring-2 ring-brand-purple-dark/60 ring-inset"),
+                                    ? "ring-2 ring-inset ring-rose-400/70"
+                                    : "ring-2 ring-inset ring-brand-purple-dark/60"),
                               )}
                             />
                           );
@@ -759,117 +559,25 @@ export function ScheduleRoomClient({
                 </div>
               </fieldset>
 
-              {status ? (
-                <div className="grid gap-4 animate-fadeIn">
-                  <p className="flex items-center gap-2 rounded-2xl bg-green-50/70 p-4 text-sm font-bold text-green-800 shadow-sm border border-green-100">
-                    <CheckCircle2 className="h-4 w-4" />
-                    {status}
-                  </p>
-
-                  {/* 계정 연동 및 대시보드 관리 안내 */}
-                  <div className="rounded-2xl border border-brand-border-muted bg-gradient-to-br from-brand-bg-light via-brand-bg-muted to-white p-5 text-left shadow-sm">
-                    <div className="flex gap-3">
-                      <span className="text-xl">👥</span>
-                      <div>
-                        <p className="font-extrabold text-brand-purple text-sm sm:text-base">
-                          매주 모임 잡느라 스트레스 받으시나요?
-                        </p>
-                        <p className="mt-1 text-xs font-semibold leading-relaxed text-brand-text-muted">
-                          계정을 만들고 Google·Apple·에브리타임을 한 번만 연동해
-                          두면 다음 모임에서는 빈 시간이 자동으로 채워집니다.
-                        </p>
-                        <div className="mt-4 flex gap-2">
-                          <Link
-                            href="/signup?redirect=/dashboard"
-                            className="inline-flex h-9 items-center justify-center rounded-xl bg-brand-purple-light px-4.5 text-xs font-bold text-white hover:bg-brand-purple transition-all hover:scale-[1.02] shadow-sm no-underline"
-                          >
-                            무료로 캘린더 자동 연동하기
-                          </Link>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : null}
-
               <PurpleButton
-                type="button"
-                onClick={() => handleSubmit()}
+                type="submit"
+                disabled={isSubmitting || selected.length === 0}
                 className={cn(
                   "w-full text-base font-bold tracking-wide transition-all active:scale-[0.98]",
                   (isSubmitting || selected.length === 0) &&
-                    "opacity-50 cursor-not-allowed",
+                    "cursor-not-allowed opacity-50",
                 )}
               >
-                {isSubmitting ? "제출 중" : "가능 시간 제출"}
+                {isSubmitting
+                  ? "저장 중..."
+                  : hasSubmittedAvailability
+                    ? "가능 시간 수정 저장"
+                    : "가능 시간 제출"}
               </PurpleButton>
             </form>
           )}
         </section>
       ) : null}
-
-      {/* 시간표 이미지/ICS 업로드 분석 상태 (시안 18 기반) */}
-      {(importMode === "image" || importMode === "file") && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="w-full max-w-md rounded-[2.5rem] border border-brand-border-muted bg-white p-8 shadow-premium-lg text-center relative animate-scaleIn">
-            <style>{`
-              @keyframes scan-beam {
-                0% { top: 0%; opacity: 0.3; }
-                50% { top: 100%; opacity: 1; }
-                100% { top: 0%; opacity: 0.3; }
-              }
-              .animate-scan-beam {
-                animation: scan-beam 2.2s infinite ease-in-out;
-              }
-            `}</style>
-
-            <div className="mx-auto flex h-24 w-40 items-center justify-center rounded-3xl bg-brand-bg-muted border border-brand-border-muted mb-6 relative overflow-hidden shadow-inner">
-              {/* 시간표 격자를 모사하는 프리미엄 시각적 요소 */}
-              <div className="grid grid-cols-5 gap-1.5 w-full h-full p-4 opacity-40">
-                {Array.from({ length: 15 }).map((_, i) => (
-                  <div
-                    key={i}
-                    className={cn(
-                      "rounded-md bg-brand-purple/20 h-full w-full",
-                      i % 4 === 0 && "bg-brand-purple/60",
-                      i % 6 === 0 && "bg-brand-purple",
-                    )}
-                  />
-                ))}
-              </div>
-
-              {/* 스캔 라인 레이저 빔 */}
-              <div className="absolute inset-x-0 w-full h-1 bg-gradient-to-r from-transparent via-brand-purple to-transparent shadow-[0_0_12px_#5f5282] animate-scan-beam" />
-
-              {/* 로딩 표시 */}
-              <div className="absolute inset-0 flex items-center justify-center bg-white/20 backdrop-blur-[0.5px]">
-                <span className="text-3xl animate-pulse">🔍</span>
-              </div>
-            </div>
-
-            <h3 className="text-xl font-extrabold text-brand-text-primary">
-              {importMode === "image"
-                ? "시간표 이미지 분석 중"
-                : "ICS 캘린더 파일 읽는 중"}
-            </h3>
-            <p className="mt-3 text-xs font-semibold leading-relaxed text-brand-text-muted">
-              {importMode === "image"
-                ? "이미지의 픽셀 격자를 스캔하여 수업 영역을 분석하고 있습니다. 잠시만 기다려 주세요..."
-                : "캘린더 파일의 일정 데이터를 추출하여 후보 일시에 매핑하고 있습니다..."}
-            </p>
-            {/* Shimmer loading bar */}
-            <div className="mt-6 h-2.5 w-full bg-brand-bg-muted rounded-full overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-brand-purple-light to-brand-purple animate-shimmer"
-                style={{ width: "80%" }}
-              />
-            </div>
-            <p className="mt-3.5 text-[10px] font-bold text-brand-purple-light">
-              스캔 진행률 80% · AI 레이아웃 매칭 중
-            </p>
-          </div>
-        </div>
-      )}
     </MoimShell>
   );
 }

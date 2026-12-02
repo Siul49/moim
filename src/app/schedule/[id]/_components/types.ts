@@ -91,3 +91,33 @@ export function forgetSubmittedName(scheduleId: string) {
     // localStorage can be unavailable in private or restricted browser modes.
   }
 }
+
+export function expandTimeSlotsToKeys(slots: readonly TimeSlot[]): string[] {
+  const keys = new Set<string>();
+  for (const slot of slots) {
+    for (let hour = slot.startHour; hour < slot.endHour; hour += 1) {
+      keys.add(`${slot.day}-${hour}`);
+    }
+  }
+  return Array.from(keys);
+}
+
+export function findMyParticipant(
+  schedule: PublicSchedule | HostSchedule | null,
+  identity: { userId?: string | null; submittedName?: string | null },
+): HostParticipant | null {
+  if (!schedule || !("participants" in schedule)) {
+    return null;
+  }
+  if (identity.userId) {
+    const byUserId = schedule.participants.find(
+      (p) => p.userId === identity.userId,
+    );
+    if (byUserId) return byUserId;
+  }
+  const trimmedName = identity.submittedName?.trim();
+  if (trimmedName) {
+    return schedule.participants.find((p) => p.name === trimmedName) ?? null;
+  }
+  return null;
+}
