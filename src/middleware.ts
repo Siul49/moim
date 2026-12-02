@@ -43,9 +43,8 @@ export async function middleware(request: NextRequest) {
     hasSupabaseUser = !!supabaseUserRes.data.user;
   }
 
-  // 보호 대상 경로 리스트
+  // 보호 대상 경로 리스트 (/schedule/create는 무로그인 생성 허용)
   const PROTECTED_ROUTES = [
-    "/schedule/create",
     "/calendar/connect",
     "/dashboard",
   ];
