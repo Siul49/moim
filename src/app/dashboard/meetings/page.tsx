@@ -3,7 +3,12 @@ import { CalendarDays, Clock, CopyPlus, ExternalLink, Users } from "lucide-react
 import { createClient } from "@/lib/supabase/server";
 import { prisma } from "@/lib/prisma";
 import { parseCandidateDaysJson } from "@/lib/scheduling/calendar-board";
-import { DAY_SHORT_LABELS } from "@/lib/scheduling/format";
+import {
+  DAY_SHORT_LABELS,
+  formatDayShortLabel,
+  isDateKey,
+  sortDayKeys,
+} from "@/lib/scheduling/format";
 import type { DayCode } from "@/types/schedule";
 import { CopyInviteButton } from "./CopyInviteButton";
 import { DeleteMeetingButton } from "./DeleteMeetingButton";
@@ -125,30 +130,57 @@ export default async function DashboardMeetingsPage() {
 
                   {/* Candidate days details */}
                   <div className="border-t border-brand-border-muted pt-3">
-                    <p className="text-[10px] font-bold text-brand-text-muted mb-1.5">
-                      후보 요일
-                    </p>
-                    <div className="flex gap-1">
-                      {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map(
-                        (day) => {
-                          const isCandidate = candidateDays.includes(
-                            day as DayCode,
-                          );
-                          return (
-                            <span
-                              key={day}
-                              className={`inline-flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-extrabold border ${
-                                isCandidate
-                                  ? "bg-brand-purple-ring text-brand-purple border-brand-purple-light/30"
-                                  : "bg-white text-brand-text-light border-brand-border-gray"
-                              }`}
-                            >
-                              {DAY_SHORT_LABELS[day as DayCode]}
+                    {candidateDays.some(isDateKey) ? (
+                      <>
+                        <p className="text-[10px] font-bold text-brand-text-muted mb-1.5">
+                          후보 날짜
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {sortDayKeys(candidateDays)
+                            .slice(0, 4)
+                            .map((day) => (
+                              <span
+                                key={day}
+                                className="inline-flex h-6 items-center justify-center rounded-lg border border-brand-purple-light/30 bg-brand-purple-ring px-2 text-[10px] font-extrabold text-brand-purple"
+                              >
+                                {formatDayShortLabel(day)}
+                              </span>
+                            ))}
+                          {candidateDays.length > 4 ? (
+                            <span className="inline-flex h-6 items-center justify-center rounded-lg border border-brand-border-gray bg-white px-2 text-[10px] font-bold text-brand-text-muted">
+                              +{candidateDays.length - 4}일
                             </span>
-                          );
-                        },
-                      )}
-                    </div>
+                          ) : null}
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-[10px] font-bold text-brand-text-muted mb-1.5">
+                          후보 요일
+                        </p>
+                        <div className="flex gap-1">
+                          {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map(
+                            (day) => {
+                              const isCandidate = candidateDays.includes(
+                                day as DayCode,
+                              );
+                              return (
+                                <span
+                                  key={day}
+                                  className={`inline-flex h-6 w-6 items-center justify-center rounded-lg text-[10px] font-extrabold border ${
+                                    isCandidate
+                                      ? "bg-brand-purple-ring text-brand-purple border-brand-purple-light/30"
+                                      : "bg-white text-brand-text-light border-brand-border-gray"
+                                  }`}
+                                >
+                                  {DAY_SHORT_LABELS[day as DayCode]}
+                                </span>
+                              );
+                            },
+                          )}
+                        </div>
+                      </>
+                    )}
                   </div>
                 </div>
 

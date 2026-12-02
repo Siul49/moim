@@ -1,11 +1,16 @@
-import { DAY_CODE_TO_JS_DAY, DAY_LABELS } from "@/lib/scheduling/format";
-import type { DayCode, TimeSlot } from "@/types/schedule";
+import {
+  DAY_CODE_TO_JS_DAY,
+  DAY_LABELS,
+  formatDayShortLabel,
+  isDateKey,
+} from "@/lib/scheduling/format";
+import type { DayCode, ScheduleDayKey, TimeSlot } from "@/types/schedule";
 
 export interface PublicSchedule {
   id: string;
   title: string;
   durationMinutes: number;
-  candidateDays: DayCode[];
+  candidateDays: ScheduleDayKey[];
   candidateStartHour: number;
   candidateEndHour: number;
   participantCount: number;
@@ -27,8 +32,12 @@ export interface HostSchedule extends PublicSchedule {
   commonSlots: TimeSlot[];
 }
 
-/** 요일 코드에 가장 가까운 날짜를 붙여 표시 (예: "월요일 7/14") */
-export function formatDayWithDate(dayCode: DayCode): string {
+/** 날짜 키면 "12/5(토)", 레거시 요일 코드면 가장 가까운 날짜를 붙여 표시 (예: "월요일 7/14") */
+export function formatDayWithDate(dayKey: ScheduleDayKey): string {
+  if (isDateKey(dayKey)) {
+    return formatDayShortLabel(dayKey);
+  }
+  const dayCode = dayKey as DayCode;
   const jsDay = DAY_CODE_TO_JS_DAY[dayCode];
   const label = DAY_LABELS[dayCode] ?? dayCode;
   if (jsDay === undefined) {

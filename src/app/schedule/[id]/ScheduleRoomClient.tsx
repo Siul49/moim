@@ -13,13 +13,14 @@ import {
   PurpleButton,
 } from "@/components/moim/reference-ui";
 import { cn } from "@/lib/utils";
-import type { DayCode, TimeSlot } from "@/types/schedule";
+import type { ScheduleDayKey, TimeSlot } from "@/types/schedule";
 import type { CalendarEvent } from "@/types/calendar-event";
 import { eventsToBusySlotKeys } from "@/lib/scheduling/calendar-busy";
 import {
-  DAY_LABELS,
   addDays,
+  formatDayLabel,
   formatHour,
+  getDayCodeForKey,
   startOfToday,
 } from "@/lib/scheduling/format";
 import {
@@ -29,7 +30,6 @@ import {
 import { HostView } from "./_components/HostResultPanel";
 import { InviteMetric, QuickImportPanel } from "./_components/QuickImportPanel";
 import {
-  containsSlot,
   forgetSubmittedName,
   formatDayWithDate,
   readSubmittedName,
@@ -136,26 +136,30 @@ export function ScheduleRoomClient({
       Array.isArray(metadataSlots) &&
       selected.length === 0
     ) {
-      const preselected: string[] = [];
+      const validPreselected = new Set<string>();
       for (const slot of metadataSlots) {
         if (!slot) continue;
         const start = Number(slot.startHour);
         const end = Number(slot.endHour);
-        for (let h = start; h < end; h++) {
-          preselected.push(`${slot.day}-${h}`);
+        for (const candidateDay of schedule.candidateDays) {
+          if (
+            candidateDay !== slot.day &&
+            getDayCodeForKey(candidateDay) !== slot.day
+          ) {
+            continue;
+          }
+          for (let h = start; h < end; h++) {
+            if (
+              h >= schedule.candidateStartHour &&
+              h < schedule.candidateEndHour
+            ) {
+              validPreselected.add(`${candidateDay}-${h}`);
+            }
+          }
         }
       }
-      const validPreselected = preselected.filter((key) => {
-        const [day, hourStr] = key.split("-");
-        const hour = Number(hourStr);
-        return (
-          schedule.candidateDays.includes(day as DayCode) &&
-          hour >= schedule.candidateStartHour &&
-          hour < schedule.candidateEndHour
-        );
-      });
-      if (validPreselected.length > 0) {
-        setSelected(validPreselected);
+      if (validPreselected.size > 0) {
+        setSelected(Array.from(validPreselected));
       }
     }
   }, [schedule, currentUser, submitted, selected.length]);
@@ -356,8 +360,11 @@ export function ScheduleRoomClient({
     setImportMessage("");
     setImportMode("url");
     try {
+      const queryDays = Array.from(
+        new Set(schedule.candidateDays.map(getDayCodeForKey)),
+      ).join(",");
       const response = await fetch(
-        `/api/everytime/timetable?days=${schedule.candidateDays.join(",")}`,
+        `/api/everytime/timetable?days=${queryDays}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -430,8 +437,11 @@ export function ScheduleRoomClient({
     try {
       const formData = new FormData();
       formData.set("file", file);
+      const queryDays = Array.from(
+        new Set(schedule.candidateDays.map(getDayCodeForKey)),
+      ).join(",");
       const response = await fetch(
-        `/api/everytime/timetable?days=${schedule.candidateDays.join(",")}`,
+        `/api/everytime/timetable?days=${queryDays}`,
         {
           method: "POST",
           body: formData,
@@ -454,7 +464,13 @@ export function ScheduleRoomClient({
   function applyImportedSlots(freeSlots: TimeSlot[]) {
     const importedKeys = slotOptions
       .filter((option) =>
-        freeSlots.some((slot) => containsSlot(slot, option.slot)),
+        freeSlots.some(
+          (slot) =>
+            (slot.day === option.slot.day ||
+              getDayCodeForKey(option.slot.day) === slot.day) &&
+            slot.startHour <= option.slot.startHour &&
+            slot.endHour >= option.slot.endHour,
+        ),
       )
       .map((option) => option.key);
     setSelected(importedKeys);
@@ -712,7 +728,7 @@ export function ScheduleRoomClient({
                               role="gridcell"
                               tabIndex={0}
                               aria-selected={isSelected}
-                              aria-label={`${DAY_LABELS[day]} ${formatHour(hour)} ${isSelected ? "선택됨" : "선택 안 됨"}`}
+                              aria-label={`${formatDayLabel(day as ScheduleDayKey)} ${formatHour(hour)} ${isSelected ? "선택됨" : "선택 안 됨"}`}
                               onPointerDown={(e) =>
                                 gridDrag.handleCellPointerDown(e, key)
                               }

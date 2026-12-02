@@ -1,5 +1,8 @@
-import { DAY_LABELS, formatHour } from "@/lib/scheduling/format";
-import type { DayCode } from "@/types/schedule";
+import {
+  formatDayLabel,
+  formatHour,
+  isScheduleDayKey,
+} from "@/lib/scheduling/format";
 
 export type ScheduleItem = {
   id: string;
@@ -13,9 +16,9 @@ export type ScheduleItem = {
   candidateEndHour: number;
 };
 
-// confirmedSlot은 {day, startHour, endHour} 형태의 요일 기반 슬롯 JSON 문자열이다.
+// confirmedSlot은 {day, startHour, endHour} 형태의 날짜·요일 기반 슬롯 JSON 문자열이다.
 // new Date()로는 파싱되지 않으므로(Invalid Date) 슬롯을 파싱해 사람이 읽을 수 있는
-// "수요일 14:00-15:00" 형식으로 변환한다. 파싱 실패 시 null을 반환한다.
+// "12월 5일 (토) 14:00-15:00" 또는 "수요일 14:00-15:00" 형식으로 변환한다.
 export function formatConfirmedSlot(raw: string): string | null {
   try {
     const slot = JSON.parse(raw) as {
@@ -31,7 +34,9 @@ export function formatConfirmedSlot(raw: string): string | null {
     ) {
       return null;
     }
-    const dayLabel = DAY_LABELS[slot.day as DayCode] ?? slot.day;
+    const dayLabel = isScheduleDayKey(slot.day)
+      ? formatDayLabel(slot.day)
+      : slot.day;
     return `${dayLabel} ${formatHour(slot.startHour)}-${formatHour(slot.endHour)}`;
   } catch {
     return null;
