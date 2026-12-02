@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   CalendarClock,
-  CalendarPlus,
   Check,
   CheckCircle2,
   Clock3,
@@ -12,8 +11,8 @@ import {
   CopyPlus,
   Download,
   ExternalLink,
-  Loader2,
   MessageCircle,
+  Pencil,
   Sparkles,
   Users,
 } from "lucide-react";
@@ -24,13 +23,10 @@ import {
 } from "@/components/moim/reference-ui";
 import { useCopyFeedback } from "@/hooks/useCopyFeedback";
 import {
-  buildConfirmedEventDescription,
   buildConfirmedShareText,
   buildGoogleCalendarWebUrl,
   buildReminderShareText,
   formatConfirmedDateLabel,
-  formatKstIsoDateTime,
-  resolveConfirmedOccurrence,
 } from "@/lib/scheduling/confirmed-calendar";
 import { findBestFallbackSlots } from "@/lib/scheduling/fallback-slots";
 import { formatHour, formatSlot } from "@/lib/scheduling/format";
@@ -43,11 +39,15 @@ export function HostView({
   hostToken,
   onScheduleUpdate,
   canManage,
+  onEditMyAvailability,
+  hasSubmittedAvailability = false,
 }: {
   schedule: HostSchedule;
   hostToken: string;
   onScheduleUpdate: (schedule: HostSchedule) => void;
   canManage: boolean;
+  onEditMyAvailability?: () => void;
+  hasSubmittedAvailability?: boolean;
 }) {
   return (
     <section className="mx-auto max-w-6xl px-6 pb-28 pt-12">
@@ -66,10 +66,22 @@ export function HostView({
               : " 확인할 수 있습니다."}
           </p>
         </div>
-        <div className="rounded-xl border border-brand-border-muted bg-brand-bg-light px-4 py-2 text-sm font-bold text-brand-purple h-fit">
-          {schedule.status === "confirmed" && schedule.confirmedSlot
-            ? "확정 완료"
-            : "응답 수집 중"}
+        <div className="flex flex-wrap items-center gap-2.5 h-fit">
+          {schedule.status === "open" && onEditMyAvailability ? (
+            <button
+              type="button"
+              onClick={onEditMyAvailability}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-brand-border-gray bg-white px-4 py-2 text-sm font-bold text-brand-text-primary hover:border-brand-purple hover:text-brand-purple transition-colors shadow-sm"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              {hasSubmittedAvailability ? "내 가능 시간 수정" : "내 가능 시간 입력"}
+            </button>
+          ) : null}
+          <div className="rounded-xl border border-brand-border-muted bg-brand-bg-light px-4 py-2 text-sm font-bold text-brand-purple">
+            {schedule.status === "confirmed" && schedule.confirmedSlot
+              ? "확정 완료"
+              : "응답 수집 중"}
+          </div>
         </div>
       </div>
 
@@ -100,31 +112,9 @@ export function HostResultPanel({
   const [insightSource, setInsightSource] = useState<"gemini" | "summary" | null>(
     null,
   );
-  const [googleLinked, setGoogleLinked] = useState(false);
-  const [registeringGoogle, setRegisteringGoogle] = useState(false);
-  const [googleEventLink, setGoogleEventLink] = useState<string | null>(null);
-  const [calendarRegisterMessage, setCalendarRegisterMessage] = useState("");
   const { copied: copiedNotice, copy: copyNoticeText } = useCopyFeedback(2000);
   const { copied: copiedReminder, copy: copyReminderText } =
     useCopyFeedback(2000);
-
-  // 확정된 화면에서 연동 캘린더 원클릭 등록 버튼을 제공하기 위해 연동 상태를 확인한다.
-  useEffect(() => {
-    if (schedule.status !== "confirmed") return;
-    let active = true;
-    fetch("/api/calendar/status", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!active || !data) return;
-        setGoogleLinked(Boolean(data.googleConnected));
-      })
-      .catch(() => {
-        // 비로그인/네트워크 실패 시 웹 추가·ICS 다운로드만 노출
-      });
-    return () => {
-      active = false;
-    };
-  }, [schedule.status]);
 
   const participantNames = useMemo(
     () => schedule.participants.map((p) => p.name),
@@ -135,50 +125,6 @@ export function HostResultPanel({
     typeof window !== "undefined"
       ? `${window.location.origin}/schedule/${encodeURIComponent(schedule.id)}`
       : `/schedule/${encodeURIComponent(schedule.id)}`;
-
-  async function registerToConnectedGoogleCalendar() {
-    if (!schedule.confirmedSlot || registeringGoogle) return;
-    setRegisteringGoogle(true);
-    setCalendarRegisterMessage("");
-
-    try {
-      const occ = resolveConfirmedOccurrence(schedule.confirmedSlot);
-      const description = buildConfirmedEventDescription({
-        scheduleUrl: canonicalScheduleUrl,
-        participantNames,
-      });
-
-      const response = await fetch("/api/google/events/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          calendarId: "primary",
-          summary: schedule.title,
-          startDateTime: formatKstIsoDateTime(occ.start),
-          endDateTime: formatKstIsoDateTime(occ.end),
-          timeZone: "Asia/Seoul",
-          description,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) {
-        throw new Error(
-          result.error ?? "Google 캘린더에 일정을 등록하지 못했습니다.",
-        );
-      }
-
-      setGoogleEventLink(result.event?.htmlLink ?? null);
-      setCalendarRegisterMessage("내 Google 캘린더에 일정이 등록되었습니다!");
-    } catch (caught) {
-      setCalendarRegisterMessage(
-        caught instanceof Error
-          ? caught.message
-          : "캘린더 등록 중 오류가 발생했습니다.",
-      );
-    } finally {
-      setRegisteringGoogle(false);
-    }
-  }
 
   async function copyConfirmedAnnouncement() {
     if (!schedule.confirmedSlot) return;
@@ -624,31 +570,6 @@ export function HostResultPanel({
               원클릭으로 캘린더에 등록하거나 단톡방에 공유하세요.
             </p>
             <div className="grid gap-2.5">
-              {googleLinked ? (
-                <button
-                  type="button"
-                  onClick={registerToConnectedGoogleCalendar}
-                  disabled={registeringGoogle || Boolean(googleEventLink)}
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand-purple text-sm font-bold text-white hover:bg-brand-purple-hover disabled:opacity-60 transition-all shadow-sm"
-                >
-                  {registeringGoogle ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      Google 캘린더 등록 중...
-                    </>
-                  ) : googleEventLink ? (
-                    <>
-                      <Check className="h-4 w-4" />내 Google 캘린더 등록 완료
-                    </>
-                  ) : (
-                    <>
-                      <CalendarPlus className="h-4 w-4" />내 Google 캘린더에
-                      바로 등록
-                    </>
-                  )}
-                </button>
-              ) : null}
-
               <a
                 href={buildGoogleCalendarWebUrl({
                   title: schedule.title,
@@ -705,23 +626,6 @@ export function HostResultPanel({
                   같은 설정으로 다음 모임 만들기
                 </Link>
               ) : null}
-
-              {calendarRegisterMessage ? (
-                <div className="rounded-xl border border-brand-border-muted bg-white p-3 text-xs font-semibold text-brand-text-secondary">
-                  <p>{calendarRegisterMessage}</p>
-                  {googleEventLink ? (
-                    <a
-                      href={googleEventLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1.5 inline-flex items-center gap-1 font-bold text-brand-purple hover:underline"
-                    >
-                      등록된 일정 열기
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           </section>
         ) : (
@@ -731,8 +635,8 @@ export function HostResultPanel({
               다음 단계
             </div>
             <p className="text-xs font-semibold leading-relaxed text-brand-text-muted">
-              시간이 확정되면 참여자에게 공유할 일정 카드와 장소 안내 화면을
-              이어서 확인할 수 있습니다.
+              시간이 확정되면 단톡방 확정 공지 복사, .ics 다운로드, Google
+              캘린더 추가 버튼이 표시됩니다.
             </p>
           </section>
         )}
