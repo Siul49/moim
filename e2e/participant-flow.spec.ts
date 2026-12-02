@@ -35,7 +35,9 @@ test("participant can submit availability from an invite link and host can confi
     timeout: 15000,
   });
   await expect(
-    page.getByTestId("common-slots").getByText("월요일 10:00-12:00"),
+    page
+      .getByTestId("common-slots")
+      .getByText("월요일 10:00-12:00", { exact: true }),
   ).toBeVisible();
 
   const commonSlots = page.getByTestId("common-slots");
