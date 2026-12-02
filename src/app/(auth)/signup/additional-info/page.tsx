@@ -39,7 +39,7 @@ export default function AdditionalInfoPage() {
       if (!response.ok) {
         throw new Error(result.message ?? "추가 정보 저장에 실패했습니다.");
       }
-      router.push("/calendar/connect");
+      router.push("/dashboard/meetings");
     } catch (caught) {
       setMessage(
         caught instanceof Error ? caught.message : "요청에 실패했습니다.",

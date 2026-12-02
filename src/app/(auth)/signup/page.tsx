@@ -1,9 +1,15 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, ChevronRight, Eye, EyeOff } from "lucide-react";
 import { AuthProviderGlyph } from "@/components/moim/auth-social";
+import {
+  InAppBrowserBanner,
+  useInAppBrowserInfo,
+} from "@/components/moim/InAppBrowserBanner";
+import { shouldWarnOAuthInApp } from "@/lib/browser/in-app-browser";
+import { readSafeRedirectFromSearch } from "@/lib/auth/safe-redirect";
 import { TermsModal, TermsKey } from "@/components/moim/TermsModal";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -29,6 +35,14 @@ export default function SignupPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showPasswordConfirm, setShowPasswordConfirm] = useState(false);
   const [activeTermsKey, setActiveTermsKey] = useState<TermsKey | null>(null);
+  const [highlightInApp, setHighlightInApp] = useState(false);
+  const [redirectUrl, setRedirectUrl] = useState("/dashboard");
+
+  useEffect(() => {
+    setRedirectUrl(
+      readSafeRedirectFromSearch(window.location.search, "/dashboard"),
+    );
+  }, []);
   const [touched, setTouched] = useState({
     email: false,
     phoneNumber: false,
@@ -120,47 +134,41 @@ export default function SignupPage() {
             <CheckCircle2 className="mx-auto h-14 w-14 text-brand-purple" />
             <h1 className="mt-5 text-3xl font-extrabold">회원가입 완료</h1>
             <p className="mt-3 text-brand-text-muted">
-              이제 캘린더를 연동하거나 바로 모임을 만들 수 있습니다.
+              이제 모임을 만들고 대시보드에서 모아볼 수 있습니다.
             </p>
             <div className="mt-8 grid gap-3">
-              {(() => {
-                const redirectUrl = "/dashboard";
-                if (redirectUrl) {
-                  return (
-                    <Link
-                      href={redirectUrl}
-                      className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple font-bold text-white transition-all hover:scale-[1.02]"
-                    >
-                      모임 저장 완료 (대시보드로 이동)
-                    </Link>
-                  );
-                }
-                return (
-                  <>
-                    <Link
-                      href="/calendar/connect"
-                      className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple-light font-bold text-white"
-                    >
-                      캘린더 연동하기
-                    </Link>
-                    <Link
-                      href="/schedule/create"
-                      className="inline-flex h-12 items-center justify-center rounded-xl border border-brand-border-muted font-bold text-brand-purple"
-                    >
-                      모임 만들기
-                    </Link>
-                  </>
-                );
-              })()}
+              <Link
+                href={redirectUrl}
+                className="inline-flex h-12 items-center justify-center rounded-xl bg-brand-purple font-bold text-white transition-all hover:scale-[1.02]"
+              >
+                {redirectUrl === "/dashboard"
+                  ? "대시보드로 이동"
+                  : "이전 화면으로 계속하기"}
+              </Link>
+              <Link
+                href="/schedule/create"
+                className="inline-flex h-12 items-center justify-center rounded-xl border border-brand-border-muted font-bold text-brand-purple hover:bg-brand-bg-light"
+              >
+                바로 모임 만들기
+              </Link>
             </div>
           </div>
         ) : (
           <>
+            <InAppBrowserBanner
+              featureLabel="Google 간편 가입"
+              highlighted={highlightInApp}
+              className="mb-6"
+            />
             <div className="grid gap-4">
               <SocialButton type="kakao" label="카카오로 시작하기" />
-              <SocialButton type="google" label="구글로 시작하기" />
+              <SocialButton
+                type="google"
+                label="구글로 시작하기"
+                onBlockedInApp={() => setHighlightInApp(true)}
+              />
               <SocialButton type="naver" label="네이버로 시작하기" />
-              <SocialButton type="apple" label="iCloud로 시작하기" dark />
+              <SocialButton type="apple" label="Apple로 시작하기" dark />
             </div>
 
             <div className="my-8 h-px bg-brand-border-gray" />
@@ -317,14 +325,26 @@ function SocialButton({
   type,
   label,
   dark = false,
+  onBlockedInApp,
 }: {
   type: "kakao" | "google" | "naver" | "apple";
   label: string;
   dark?: boolean;
+  onBlockedInApp?: () => void;
 }) {
+  const inAppBrowser = useInAppBrowserInfo();
+
   const handleOAuthLogin = async (provider: "google" | "kakao" | "apple") => {
+    if (shouldWarnOAuthInApp(provider, inAppBrowser)) {
+      onBlockedInApp?.();
+      return;
+    }
+
     const supabase = createClient();
-    const next = "/dashboard";
+    const next = readSafeRedirectFromSearch(
+      window.location.search,
+      "/dashboard",
+    );
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider,

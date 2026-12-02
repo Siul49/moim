@@ -392,4 +392,46 @@ describe("schedule store", () => {
 
     expect(await getSchedulePublic(created.id)).toBeNull();
   });
+
+  test("특정 날짜(YYYY-MM-DD) 후보로 모임 생성, 참여자 제출, 공통 시간 계산, 확정까지 동작한다", async () => {
+    const created = await createSchedule({
+      title: "송년회 날짜 정하기",
+      durationMinutes: 120,
+      candidateDays: ["2026-12-05", "2026-12-06"],
+      candidateStartHour: 18,
+      candidateEndHour: 22,
+    });
+
+    const pub = await getSchedulePublic(created.id);
+    expect(pub?.candidateDays).toEqual(["2026-12-05", "2026-12-06"]);
+
+    await addParticipantAvailability(created.id, {
+      name: "민지",
+      available: [
+        { day: "2026-12-05", startHour: 18, endHour: 21 },
+        { day: "2026-12-06", startHour: 19, endHour: 22 },
+      ],
+    });
+    await addParticipantAvailability(created.id, {
+      name: "준호",
+      available: [{ day: "2026-12-05", startHour: 19, endHour: 22 }],
+    });
+
+    const hostView = await getScheduleForHost(created.id, created.hostToken);
+    expect(hostView?.commonSlots).toEqual([
+      { day: "2026-12-05", startHour: 19, endHour: 21 },
+    ]);
+
+    const confirmed = await confirmSchedule(created.id, created.hostToken, {
+      day: "2026-12-05",
+      startHour: 19,
+      endHour: 21,
+    });
+    expect(confirmed.status).toBe("confirmed");
+    expect(confirmed.confirmedSlot).toEqual({
+      day: "2026-12-05",
+      startHour: 19,
+      endHour: 21,
+    });
+  });
 });

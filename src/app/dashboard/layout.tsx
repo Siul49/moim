@@ -21,7 +21,7 @@ export default async function DashboardLayout({
 
   return (
     <MoimShell className="bg-brand-bg-light min-h-screen">
-      <MoimTopBar activeHref="/" />
+      <MoimTopBar />
       <div className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-16">
         {children}
       </div>

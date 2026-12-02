@@ -1,4 +1,12 @@
-import type { ParsedEvent } from "@/types/icloud";
+export interface ParsedEvent {
+  uid: string;
+  title: string;
+  startAt: Date;
+  endAt: Date;
+  isAllDay: boolean;
+  location?: string;
+  description?: string;
+}
 
 // ============================================================
 // 외부 의존성 없는 ICS 파서

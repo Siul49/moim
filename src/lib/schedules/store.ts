@@ -1,18 +1,19 @@
 import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import { Prisma } from "@prisma/client";
 import type {
-  DayCode,
   ParticipantAvailability,
+  ScheduleDayKey,
   TimeSlot,
 } from "@/types/schedule";
 import { prisma } from "@/lib/prisma";
 import { findCommonSlots } from "@/lib/scheduling/availability";
+import { isScheduleDayKey } from "@/lib/scheduling/format";
 import { mergeOverlapping, sortSlots } from "@/lib/scheduling/time-slot";
 
 export interface CreateScheduleInput {
   title: string;
   durationMinutes: number;
-  candidateDays: DayCode[];
+  candidateDays: ScheduleDayKey[];
   candidateStartHour: number;
   candidateEndHour: number;
   creatorId?: string | null;
@@ -33,7 +34,7 @@ export interface PublicSchedule {
   id: string;
   title: string;
   durationMinutes: number;
-  candidateDays: DayCode[];
+  candidateDays: ScheduleDayKey[];
   candidateStartHour: number;
   candidateEndHour: number;
   participantCount: number;
@@ -65,10 +66,10 @@ type ScheduleWithParticipantCount = Prisma.ScheduleGetPayload<{
 }>;
 
 type NormalizedScheduleInput = Omit<CreateScheduleInput, "candidateDays"> & {
-  candidateDays: DayCode[];
+  candidateDays: ScheduleDayKey[];
 };
 
-const VALID_DAYS: DayCode[] = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"];
+const MAX_CANDIDATE_DAYS = 14;
 
 export async function createSchedule(
   input: CreateScheduleInput,
@@ -350,8 +351,11 @@ function normalizeScheduleInput(
   if (candidateDays.length === 0) {
     throw new Error("candidateDays must not be empty");
   }
+  if (candidateDays.length > MAX_CANDIDATE_DAYS) {
+    throw new Error("candidateDays must not exceed 14 days");
+  }
   for (const day of candidateDays) {
-    if (!VALID_DAYS.includes(day)) {
+    if (!isScheduleDayKey(day)) {
       throw new Error("candidateDays contains an invalid day");
     }
   }
@@ -511,11 +515,12 @@ function toScheduleParticipant(participant: {
   };
 }
 
-function parseDayCodes(value: string): DayCode[] {
+function parseDayCodes(value: string): ScheduleDayKey[] {
   const parsed = parseJson(value);
   if (!Array.isArray(parsed)) return [];
-  return parsed.filter((day): day is DayCode =>
-    VALID_DAYS.includes(day as DayCode),
+  return parsed.filter(
+    (day): day is ScheduleDayKey =>
+      typeof day === "string" && isScheduleDayKey(day),
   );
 }
 
@@ -548,7 +553,7 @@ function isTimeSlot(value: unknown): value is TimeSlot {
   const slot = value as Partial<TimeSlot>;
   return (
     typeof slot.day === "string" &&
-    VALID_DAYS.includes(slot.day as DayCode) &&
+    isScheduleDayKey(slot.day) &&
     Number.isInteger(slot.startHour) &&
     Number.isInteger(slot.endHour)
   );

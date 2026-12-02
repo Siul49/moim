@@ -1,5 +1,18 @@
 import { randomUUID } from "crypto";
-import type { EventInput, BuiltEvent } from "@/types/icloud";
+
+export interface EventInput {
+  uid?: string;
+  title: string;
+  startAt: Date;
+  endAt: Date;
+  location?: string;
+  description?: string;
+}
+
+export interface BuiltEvent {
+  uid: string;
+  icsContent: string;
+}
 
 // ============================================================
 // RFC 5545 ICS 빌더

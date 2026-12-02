@@ -8,19 +8,25 @@
  * Python의 Pydantic 모델이나 dataclass와 같은 역할.
  */
 
-/** 요일 코드 */
+/** 요일 코드 (레거시 및 주간 반복 호환) */
 export type DayCode = "MON" | "TUE" | "WED" | "THU" | "FRI" | "SAT" | "SUN";
+
+/** 특정 날짜 키 (YYYY-MM-DD) */
+export type DateKey = `${number}-${string}-${string}`;
+
+/** 모임 날짜·요일 통합 키 (특정 날짜 우선, 레거시 요일 코드 하위 호환) */
+export type ScheduleDayKey = DayCode | DateKey;
 
 /**
  * 시간 슬롯 — 하루 중 특정 시간대를 나타냄
  *
- * 예: { day: 'MON', startHour: 10, endHour: 15 }
- *     → 월요일 10시~15시
+ * 예: { day: '2026-12-05', startHour: 19, endHour: 21 }
+ *     또는 { day: 'MON', startHour: 10, endHour: 15 }
  */
 export interface TimeSlot {
-  day: DayCode;
+  day: ScheduleDayKey;
   startHour: number; // 0-23
-  endHour: number; // 0-23, startHour보다 커야 함
+  endHour: number; // 0-24, startHour보다 커야 함
 }
 
 /**
@@ -67,7 +73,7 @@ export interface ScheduleSession {
   title: string;
   hostId: string;
   durationMinutes: number; // 예상 소요시간
-  candidateDays: DayCode[]; // 후보 요일
+  candidateDays: ScheduleDayKey[]; // 후보 날짜 또는 요일
   candidateStartHour: number; // 후보 시간 범위 시작
   candidateEndHour: number; // 후보 시간 범위 끝
   participants: ParticipantAvailability[];

@@ -1,6 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseConfig } from "@/lib/supabase/env";
+import {
+  hasMockSessionIdentity,
+  readMockSessionCookies,
+  shouldUseMockServerSession,
+} from "@/lib/supabase/mock-guard";
 
 export async function middleware(request: NextRequest) {
   const { url, anonKey } = getSupabaseConfig();
@@ -29,21 +34,17 @@ export async function middleware(request: NextRequest) {
 
   // This will refresh session if expired
   let hasSupabaseUser = false;
-  const mockUid = request.cookies.get("e2e_mock_uid")?.value;
-  const mockEmail = request.cookies.get("e2e_mock_email")?.value;
+  const mockCookies = readMockSessionCookies(request.cookies);
 
-  if (
-    process.env.E2E_TEST === "true" ||
-    (process.env.NODE_ENV === "development" && mockUid && mockEmail)
-  ) {
-    hasSupabaseUser = !!mockUid && !!mockEmail;
+  if (shouldUseMockServerSession(mockCookies)) {
+    hasSupabaseUser = hasMockSessionIdentity(mockCookies);
   } else {
     const supabaseUserRes = await supabase.auth.getUser();
     hasSupabaseUser = !!supabaseUserRes.data.user;
   }
 
-  // 보호 대상 경로 리스트
-  const PROTECTED_ROUTES = ["/schedule/create", "/calendar/connect"];
+  // 보호 대상 경로 리스트 (/schedule/create는 무로그인 생성 허용)
+  const PROTECTED_ROUTES = ["/dashboard"];
   const isProtectedRoute = PROTECTED_ROUTES.some((route) =>
     request.nextUrl.pathname.startsWith(route),
   );
@@ -82,8 +83,9 @@ export const config = {
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
+     * - api/og (public OG card images scraped by KakaoTalk/SNS bots)
      * Feel free to modify this pattern to include more paths.
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/og(?:/|$)|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

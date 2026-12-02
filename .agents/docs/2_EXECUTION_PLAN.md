@@ -1,33 +1,28 @@
 # 2. Execution Plan
-**진행 상태**: `Phase 3 (TDD 기반 프로젝트 구조 수립 완료)`
 
-### 완료된 작업 (Done)
-- [x] PRD 구조 분석 및 핵심 기술 스택(14분기점) 추출
-- [x] Next.js 14 + Tailwind + TypeScript 보일러플레이트 적용 (MOIM 리포지토리)
-- [x] Socratic Auto-sync 기본 컨텍스트 1,2,3 초기화
-- [x] shadcn/ui 기반 설정(components.json, utils, css var 등) 디폴트 구성 완료
-- [x] GitHub Action CI/CD (lint & build test) 배포 구축 
-- [x] GitHub PR/이슈 템플릿 양식 추가 완료
-- [x] 커밋 및 브랜치 규칙 강제화 시스템 세팅 (Husky, commitlint, lint-staged)
-- [x] 초보자 친화적 `convention.md` 문서와 `.env.example` 작성 완료
-- [x] 시스템적 방어벽(GitHub Actions): PR 및 이슈 템플릿 준수율 자동 검증기 추가
-- [x] 테스트 프레임워크 설치 (Vitest + React Testing Library + Playwright)
-- [x] PRD 기반 폴더 스켈레톤 생성 (라우팅, 컴포넌트, 비즈니스 로직, 타입)
-- [x] 핵심 알고리즘 샘플 테스트 작성 (findCommonSlots — 6개 케이스 통과)
-- [x] CI에 테스트 실행 단계 추가 (lint → test → build)
-- [x] ARCHITECTURE.md 프로젝트 구조 가이드 작성
-- [x] Tailwind v3 + shadcn HSL 디자인 토큰 호환 수정
-- [x] ESLint underscore prefix 허용 규칙 추가
-- [x] 보안 문제 해결 (GitHub Actions Script Injection 조치 완료)
-- [x] 스켈레톤 컴포넌트 시맨틱 HTML(WAI-ARIA) 속성 사전 반영
-- [x] 테스트 엣지 케이스 추가 및 Next.js 14 최신 보안 패치 적용
-- [x] 랜딩 페이지(page.tsx) 기본 템플릿 제거 및 MOIM Placeholder 적용
+**현재 단계**: `v2 실사용 디벨롭 진행 (Phase 1 + Phase 2-A·B 완료)`  
+**마지막 동기화**: 2026-12-01
 
-### 향후 작업 (To-Do)
-- [ ] UI 컴포넌트 실제 구현 (TimeGrid, ParticipantList, AvailabilityResult)
-- [ ] Supabase 백엔드 연동 및 OAuth 기본 환경 연결
-- [ ] 로그인 페이지 UI + 카카오/구글 소셜 로그인 구현
-- [ ] 일정 생성 페이지 폼 UI 구현
-- [ ] 참여자 입력 페이지 (캘린더 연동 / 수동 입력) 구현
-- [ ] .ics 파서 TDD 구현
-- [ ] E2E 테스트 작성 (호스트/참여자 플로우)
+### 완료된 작업 (v1 MVP + Phase 0)
+- [x] Next.js 15.5 + Tailwind v3 + shadcn/ui + Prisma 6 (PostgreSQL) + Supabase Auth 기반 구축
+- [x] CI/CD 파이프라인 구축 (PostgreSQL 16 서비스 + `lint → test → build → Chromium E2E` + PR/이슈 템플릿 검사)
+- [x] 게스트 우선 모임 생성(`/schedule/create`) 및 참여·히트맵·결과 화면(`/schedule/[id]`) 구현
+- [x] 외부 캘린더(Google OAuth, iCloud CalDAV, Naver) 및 에브리타임 시간표 연동 구현
+- [x] 연동 캘린더 실제 일정 후보 시간 자동 반영 (PR `#120`) 및 요일 헤더 날짜 `M/D` 표시 (PR `#124`)
+- [x] Gemini 2.5 Flash 기반 추천 일정 한 줄 맥락 해설 구현 (PR `#119`)
+- [x] Phase 0 위생 정리 (`.env.example` 프로젝트 ref 마스킹, `ensure-sqlite-schema.mjs` PostgreSQL 가드, 문서 최신화)
+
+### 향후 작업 (v2 디벨롭 로드맵)
+- [x] **Phase 1 — 실사용 전환 UX**
+  - [x] 카카오톡 공유용 동적 OG 이미지/메타태그 (모임 제목·후보 기간·응답 인원·확정 상태·`?v=` 캐시 무효화)
+  - [x] 모바일 터치 드래그 그리드 개선 (Pointer Events 통합·스냅샷 직사각형 드래그·sticky 시간열·실시간 범위 배지)
+  - [x] 카카오톡·SNS 인앱 브라우저 OAuth 예외 대응 (감지·`kakaotalk://`/`intent://` 외부 브라우저 전환·Google OAuth 가드)
+  - [x] 확정 일정 `.ics` 서버 다운로드 API(`/api/schedules/[id]/ics`)·연동 Google 캘린더 원클릭 등록·단톡방 확정 공지 복사
+  - [x] 전체 UX 흐름 P0·P1 마감 정리 (CI `ubuntu-24.04`, 대시보드 `CalendarBoard` 파싱, 로그인 안전 복귀, 데모/404 제거·리마인드 복사, 상단 바·랜딩 CTA·내 모임 참여 조회·프로덕션 개발 라우트 가드)
+- [ ] **Phase 2 — 리텐션 & 차별화**
+  - [ ] 응답 마감 카운트다운 및 미응답자 리마인드 공유 문구 생성
+  - [x] 이전 모임 설정 복제(정기 팀플/동아리용 — `/schedule/create?from=<id>`, 회차 자동 +1, 내 모임/확정 화면 진입점)
+  - [x] Gemini 해설 고도화 (1순위·차선책 비교, 전원 불가 시 최다 참석 대안·불참자 조율 근거 및 요약 폴백)
+- [ ] **인프라/정리**
+  - [ ] `prisma/schema.prisma` 레거시 `User`/`SocialAccount` 모델 정리 여부 결정
+  - [x] Public 저장소 내 `docs/archive/legacy-business-plans/` 및 `docs/survey/` 개인정보 정리

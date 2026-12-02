@@ -44,6 +44,8 @@ next-env.d.ts
 !.agents/docs/
 *.pdf
 *.docx
+*.hwpx
+docs/survey/
 
 # Prisma local DB & env
 .env

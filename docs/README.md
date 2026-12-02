@@ -19,8 +19,7 @@
 
 ## 설문 및 기초 데이터
 
-- `docs/survey/모임(응답) - 설문지 응답 시트1.csv`: 초기 사용자 설문조사 응답 로우 데이터입니다.
-- `docs/startup-data/`: 창업 유관 공공 데이터 분석 결과 파일들을 담고 있습니다.
+- `docs/startup-data/`: 창업 유관 공공 데이터 분석 결과 파일들을 담고 있습니다. (원시 설문 응답 CSV는 개인정보 보호를 위해 공개 저장소에서 제거되었습니다.)
 
 ## 보존 및 아카이브 문서
 
@@ -28,8 +27,7 @@
 - `docs/v1/ui-screen-modification-plan.md`: docs/MOIM_role_screen 시안 기반 화면 수정 및 보완 계획서.
 - `docs/v1/user-flow.md`: guest-first, invite-link-first 제품 원칙을 정리한 원본 기준 문서입니다.
 - `docs/v1/provided-documents-summary.md`: 이전 제공 문서 요약입니다.
-- `docs/archive/legacy-business-plans/`: 과거 팀원들의 예전 사업계획서 및 예창패 양식 파일(HWPX)을 보존해둔 아카이브입니다.
-- `docs/business-plan/drafts/`: 공식 사업계획서의 예전 백업본 및 초안입니다.
+- `docs/business-plan/drafts/`: 공식 사업계획서의 예전 백업본 및 초안입니다. (과거 HWPX 문서는 개인정보 보호를 위해 공개 저장소에서 제거되었습니다.)
 
 ## 읽는 순서
 

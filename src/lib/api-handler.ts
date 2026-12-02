@@ -138,7 +138,8 @@ function apiErrorHandler(err: unknown): NextResponse {
       "environment",
       "client_id",
       "client_secret",
-      "jwt_secret",
+      "supabase",
+      "encryption_secret",
       "gemini_api_key",
       "database_url",
       "key_id",
@@ -154,7 +155,9 @@ function apiErrorHandler(err: unknown): NextResponse {
   // 필수 환경변수 존재 여부 검사
   const requiredEnvKeys = [
     "DATABASE_URL",
-    "JWT_SECRET",
+    "NEXT_PUBLIC_SUPABASE_URL",
+    "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+    "ENCRYPTION_SECRET",
     "GOOGLE_CALENDAR_CLIENT_ID",
     "GOOGLE_CALENDAR_CLIENT_SECRET",
     "NAVER_CLIENT_ID",
@@ -169,7 +172,10 @@ function apiErrorHandler(err: unknown): NextResponse {
   const envStatus = isDev
     ? {
         DATABASE_URL: !!process.env.DATABASE_URL,
-        JWT_SECRET: !!process.env.JWT_SECRET,
+        NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
+        NEXT_PUBLIC_SUPABASE_ANON_KEY:
+          !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+        ENCRYPTION_SECRET: !!process.env.ENCRYPTION_SECRET,
         GOOGLE_CALENDAR_CLIENT_ID: !!process.env.GOOGLE_CALENDAR_CLIENT_ID,
         GOOGLE_CALENDAR_CLIENT_SECRET:
           !!process.env.GOOGLE_CALENDAR_CLIENT_SECRET,

@@ -11,18 +11,10 @@ import {
   EverytimeScrapeError,
 } from "../errors";
 import { UnauthorizedError as SessionUnauthorizedError } from "../auth/session";
-import { CalDAVError as CaldavClientError } from "../caldav/client";
-import { EverytimeAuthError as EverytimeAuthModuleError } from "../everytime/auth";
-import { EverytimeFetchError as EverytimeTimetableError } from "../everytime/timetable";
-import { EverytimeScrapeError as EverytimeScraperError } from "../everytime/url-scraper";
 
 describe("MoimError 계층 구조 검증", () => {
   it("기존 공개 진입점이 동일한 에러 클래스를 계속 재-export한다", () => {
     expect(SessionUnauthorizedError).toBe(UnauthorizedError);
-    expect(CaldavClientError).toBe(CalDAVError);
-    expect(EverytimeAuthModuleError).toBe(EverytimeAuthError);
-    expect(EverytimeTimetableError).toBe(EverytimeFetchError);
-    expect(EverytimeScraperError).toBe(EverytimeScrapeError);
   });
 
   it("MoimError는 기본 예외 필드를 정상적으로 초기화한다", () => {

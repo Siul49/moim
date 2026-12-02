@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isScheduleDayKey } from "@/lib/scheduling/format";
+import type { ScheduleDayKey } from "@/types/schedule";
 
 export const dayCodeSchema = z.enum([
   "MON",
@@ -10,9 +12,16 @@ export const dayCodeSchema = z.enum([
   "SUN",
 ]);
 
+export const scheduleDayKeySchema = z
+  .string()
+  .refine(
+    (value): value is ScheduleDayKey => isScheduleDayKey(value),
+    "유효한 날짜(YYYY-MM-DD) 또는 요일 코드여야 합니다.",
+  );
+
 export const timeSlotSchema = z
   .object({
-    day: dayCodeSchema,
+    day: scheduleDayKeySchema,
     startHour: z
       .number()
       .int()
@@ -42,8 +51,9 @@ export const createScheduleSchema = z
       .min(15, "소요 시간은 최소 15분 이상이어야 합니다.")
       .max(480, "소요 시간은 최대 480분 이하이어야 합니다."),
     candidateDays: z
-      .array(dayCodeSchema)
-      .min(1, "후보 요일은 최소 1개 이상 선택해야 합니다."),
+      .array(scheduleDayKeySchema)
+      .min(1, "후보 날짜 또는 요일은 최소 1개 이상 선택해야 합니다.")
+      .max(14, "후보 날짜는 최대 14일까지 선택할 수 있습니다."),
     candidateStartHour: z
       .number()
       .int()
@@ -75,4 +85,15 @@ export const createScheduleSchema = z
 export const confirmScheduleSchema = z.object({
   confirmedSlot: timeSlotSchema,
   hostToken: z.string().optional(),
+});
+
+export const submitAvailabilitySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, "이름은 1자 이상이어야 합니다.")
+    .max(40, "이름은 40자 이하여야 합니다."),
+  available: z
+    .array(timeSlotSchema)
+    .min(1, "가능한 시간을 최소 1개 이상 선택해 주세요."),
 });
