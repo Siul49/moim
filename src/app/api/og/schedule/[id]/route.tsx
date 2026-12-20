@@ -1,8 +1,7 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { getSchedulePublic } from "@/lib/schedules/store";
-import { ScheduleOgCard } from "@/lib/og/card-template";
-import { loadOgFonts } from "@/lib/og/fonts";
+import { loadOgFonts, ScheduleOgCard } from "@/lib/og/card-template";
 import {
   buildScheduleOgViewModel,
   OG_IMAGE_HEIGHT,

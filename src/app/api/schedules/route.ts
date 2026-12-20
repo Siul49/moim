@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { createSchedule, getSchedulePublic } from "@/lib/schedules/store";
+import {
+  createSchedule,
+  getHostTokenCookieName,
+  getSchedulePublic,
+  HOST_TOKEN_MAX_AGE,
+} from "@/lib/schedules/store";
 import { createApiHandler } from "@/lib/api-handler";
 import { RATE_LIMIT_POLICIES } from "@/lib/rate-limit";
 import { createScheduleSchema } from "@/features/schedules/schedule.schema";
-import {
-  HOST_TOKEN_MAX_AGE,
-  getHostTokenCookieName,
-} from "@/lib/schedules/host-cookie";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
