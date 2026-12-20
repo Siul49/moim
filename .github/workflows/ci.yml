@@ -38,13 +38,6 @@ jobs:
       NEXT_PUBLIC_BASE_URL: http://localhost:3000
       NEXT_PUBLIC_SUPABASE_URL: https://example-project.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: test-anon-key
-      KAKAO_REST_API_KEY: test-kakao-key
-      KAKAO_REDIRECT_URI: http://localhost:3000/api/auth/kakao/callback
-      GOOGLE_CALENDAR_CLIENT_ID: test-google-calendar-client-id
-      GOOGLE_CALENDAR_CLIENT_SECRET: test-google-calendar-client-secret
-      GOOGLE_LOGIN_CLIENT_ID: test-google-login-client-id
-      GOOGLE_LOGIN_CLIENT_SECRET: test-google-login-client-secret
-      GOOGLE_LOGIN_REDIRECT_URI: http://localhost:3000/api/auth/google/callback
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/moim_test
       DIRECT_URL: postgresql://postgres:postgres@localhost:5432/moim_test
 
@@ -62,13 +55,6 @@ jobs:
 
       - name: 패키지 설치 (Install Dependencies)
         run: npm ci
-
-      - name: CI 전용 보안 키 생성 (Generate CI Secrets)
-        run: |
-          {
-            echo "JWT_SECRET=$(openssl rand -base64 32)"
-            echo "ENCRYPTION_SECRET=$(openssl rand -hex 32)"
-          } >> "$GITHUB_ENV"
 
       - name: 데이터베이스 스키마 동기화 (Prisma db push)
         run: |

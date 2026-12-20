@@ -25,13 +25,12 @@ describe("apiErrorHandler inside createApiHandler", () => {
     process.env.DATABASE_URL = "mock-db-url";
     process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example-project.supabase.co";
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "mock-supabase-anon-key";
-    process.env.ENCRYPTION_SECRET = "0".repeat(64);
-    process.env.GOOGLE_CALENDAR_CLIENT_ID = "mock-google-client-id";
-    process.env.GOOGLE_CALENDAR_CLIENT_SECRET = "mock-google-client-secret";
     process.env.NAVER_CLIENT_ID = "mock-naver-client-id";
     process.env.NAVER_CLIENT_SECRET = "mock-naver-client-secret";
     process.env.GEMINI_API_KEY = "mock-gemini-key";
     delete process.env.JWT_SECRET;
+    delete process.env.ENCRYPTION_SECRET;
+    delete process.env.GOOGLE_CALENDAR_CLIENT_ID;
   });
 
   afterEach(() => {
@@ -64,10 +63,10 @@ describe("apiErrorHandler inside createApiHandler", () => {
   test("개발 환경(development)에서 환경변수 누락 오류 발생 시 devHint와 envStatus를 응답에 포함한다", async () => {
     vi.stubEnv("NODE_ENV", "development");
     // 필수 환경변수 중 하나 누락
-    delete process.env.NAVER_CLIENT_ID;
+    delete process.env.DATABASE_URL;
 
     const handler = createApiHandler({}, async () => {
-      throw new Error("NAVER_CLIENT_ID가 누락되었습니다.");
+      throw new Error("DATABASE_URL이 누락되었습니다.");
     });
 
     const req = new NextRequest("http://localhost/api/test");
@@ -78,12 +77,14 @@ describe("apiErrorHandler inside createApiHandler", () => {
     expect(body.success).toBe(false);
     expect(body.isEnvError).toBe(true);
     expect(body.devHint).toContain(
-      "누락된 필수 환경변수가 감지되었습니다: NAVER_CLIENT_ID",
+      "누락된 필수 환경변수가 감지되었습니다: DATABASE_URL",
     );
     expect(body.envStatus).toBeDefined();
-    expect(body.envStatus.NAVER_CLIENT_ID).toBe(false);
-    expect(body.envStatus.DATABASE_URL).toBe(true);
+    expect(body.envStatus.DATABASE_URL).toBe(false);
+    expect(body.envStatus.NEXT_PUBLIC_SUPABASE_URL).toBe(true);
     expect(body.envStatus.JWT_SECRET).toBeUndefined();
+    expect(body.envStatus.ENCRYPTION_SECRET).toBeUndefined();
+    expect(body.envStatus.GOOGLE_CALENDAR_CLIENT_ID).toBeUndefined();
   });
 
   test("개발 환경(development)에서 일반 에러 발생 시 에러명과 디버깅 힌트를 포함한다", async () => {

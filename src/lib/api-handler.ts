@@ -139,12 +139,8 @@ function apiErrorHandler(err: unknown): NextResponse {
       "client_id",
       "client_secret",
       "supabase",
-      "encryption_secret",
       "gemini_api_key",
       "database_url",
-      "key_id",
-      "team_id",
-      "private_key",
     ];
     isEnvError = envKeywords.some(
       (keyword) =>
@@ -157,11 +153,6 @@ function apiErrorHandler(err: unknown): NextResponse {
     "DATABASE_URL",
     "NEXT_PUBLIC_SUPABASE_URL",
     "NEXT_PUBLIC_SUPABASE_ANON_KEY",
-    "ENCRYPTION_SECRET",
-    "GOOGLE_CALENDAR_CLIENT_ID",
-    "GOOGLE_CALENDAR_CLIENT_SECRET",
-    "NAVER_CLIENT_ID",
-    "NAVER_CLIENT_SECRET",
   ];
 
   const missingEnvKeys = requiredEnvKeys.filter((key) => !process.env[key]);
@@ -175,10 +166,6 @@ function apiErrorHandler(err: unknown): NextResponse {
         NEXT_PUBLIC_SUPABASE_URL: !!process.env.NEXT_PUBLIC_SUPABASE_URL,
         NEXT_PUBLIC_SUPABASE_ANON_KEY:
           !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-        ENCRYPTION_SECRET: !!process.env.ENCRYPTION_SECRET,
-        GOOGLE_CALENDAR_CLIENT_ID: !!process.env.GOOGLE_CALENDAR_CLIENT_ID,
-        GOOGLE_CALENDAR_CLIENT_SECRET:
-          !!process.env.GOOGLE_CALENDAR_CLIENT_SECRET,
         NAVER_CLIENT_ID: !!process.env.NAVER_CLIENT_ID,
         NAVER_CLIENT_SECRET: !!process.env.NAVER_CLIENT_SECRET,
         GEMINI_API_KEY: !!process.env.GEMINI_API_KEY,
