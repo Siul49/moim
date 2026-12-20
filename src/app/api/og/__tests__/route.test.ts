@@ -11,7 +11,7 @@ vi.mock("@/lib/schedules/store", () => ({
 
 import { GET as getDefaultOg } from "../default/route";
 import { GET as getScheduleOg } from "../schedule/[id]/route";
-import { loadOgFonts } from "@/lib/og/fonts";
+import { loadOgFonts } from "@/lib/og/card-template";
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47];
 

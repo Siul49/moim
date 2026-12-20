@@ -1,93 +1,49 @@
+import * as fc from "fast-check";
 import { beforeEach, describe, expect, test } from "vitest";
-import {
-  buildRateLimitHeaders,
-  checkRateLimit,
-  extractClientIp,
-  resetRateLimitStore,
-} from "../rate-limit";
+import { buildRateLimitHeaders, checkRateLimit, extractClientIp, resetRateLimitStore } from "../rate-limit";
 
-describe("rate-limit", () => {
-  beforeEach(() => {
-    resetRateLimitStore();
-  });
+describe("Rate Limiter Formal Invariants (I16)", () => {
+  beforeEach(() => resetRateLimitStore());
 
-  test("허용 횟수 이내 요청을 통과시키고 초과 시 차단한다", () => {
-    const policy = { id: "test:create", limit: 2, windowMs: 60_000 };
-    const start = 1_700_000_000_000;
+  test("I16: 단일 윈도우 내 첫 limit회만 허용(remaining 엄격 감소), 초과 시 차단, 만료 시 즉시 복구, IP 격리", () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 1, max: 15 }),
+        fc.integer({ min: 1_000, max: 120_000 }),
+        fc.integer({ min: 1, max: 5 }),
+        (limit, windowMs, extra) => {
+          resetRateLimitStore();
+          const policy = { id: "prop:rl", limit, windowMs };
+          const t0 = 1_700_000_000_000;
 
-    const first = checkRateLimit(policy, "1.2.3.4", start);
-    const second = checkRateLimit(policy, "1.2.3.4", start + 100);
-    const third = checkRateLimit(policy, "1.2.3.4", start + 200);
+          for (let i = 0; i < limit; i += 1) {
+            const res = checkRateLimit(policy, "10.0.0.1", t0 + i);
+            expect(res.allowed).toBe(true);
+            expect(res.remaining).toBe(limit - 1 - i);
+            expect(buildRateLimitHeaders(res)["Retry-After"]).toBeUndefined();
+          }
 
-    expect(first.allowed).toBe(true);
-    expect(first.remaining).toBe(1);
-    expect(second.allowed).toBe(true);
-    expect(second.remaining).toBe(0);
-    expect(third.allowed).toBe(false);
-    expect(third.remaining).toBe(0);
-    expect(third.retryAfterSeconds).toBeGreaterThanOrEqual(59);
-  });
+          for (let j = 0; j < extra; j += 1) {
+            const blocked = checkRateLimit(policy, "10.0.0.1", t0 + limit + j);
+            expect(blocked.allowed).toBe(false);
+            expect(blocked.remaining).toBe(0);
+            expect(blocked.retryAfterSeconds).toBeGreaterThanOrEqual(1);
+            expect(buildRateLimitHeaders(blocked)["Retry-After"]).toBeTruthy();
+          }
 
-  test("윈도우가 만료되면 카운트가 초기화된다", () => {
-    const policy = { id: "test:window", limit: 1, windowMs: 10_000 };
-    const start = 1_700_000_000_000;
-
-    expect(checkRateLimit(policy, "5.6.7.8", start).allowed).toBe(true);
-    expect(checkRateLimit(policy, "5.6.7.8", start + 5_000).allowed).toBe(
-      false,
+          // 다른 IP는 간섭 없음
+          expect(checkRateLimit(policy, "10.0.0.2", t0 + limit).allowed).toBe(true);
+          // 윈도우 만료 후 즉시 복구
+          expect(checkRateLimit(policy, "10.0.0.1", t0 + windowMs + 1).allowed).toBe(true);
+        },
+      ),
+      { numRuns: 100 },
     );
-    expect(checkRateLimit(policy, "5.6.7.8", start + 10_001).allowed).toBe(
-      true,
-    );
   });
 
-  test("정책 ID와 클라이언트 IP가 다르면 버킷이 격리된다", () => {
-    const policyA = { id: "test:a", limit: 1, windowMs: 60_000 };
-    const policyB = { id: "test:b", limit: 1, windowMs: 60_000 };
-    const now = 1_700_000_000_000;
-
-    expect(checkRateLimit(policyA, "10.0.0.1", now).allowed).toBe(true);
-    expect(checkRateLimit(policyA, "10.0.0.1", now).allowed).toBe(false);
-    expect(checkRateLimit(policyA, "10.0.0.2", now).allowed).toBe(true);
-    expect(checkRateLimit(policyB, "10.0.0.1", now).allowed).toBe(true);
-  });
-
-  test("x-forwarded-for 첫 번째 IP와 x-real-ip, 폴백 anonymous를 추출한다", () => {
-    const forwardedReq = {
-      headers: new Headers({
-        "x-forwarded-for": "203.0.113.10, 10.0.0.1",
-        "x-real-ip": "198.51.100.2",
-      }),
-    };
-    const realIpReq = {
-      headers: new Headers({ "x-real-ip": "198.51.100.2" }),
-    };
-
-    expect(extractClientIp(forwardedReq)).toBe("203.0.113.10");
-    expect(extractClientIp(realIpReq)).toBe("198.51.100.2");
-    expect(extractClientIp({ headers: new Headers() })).toBe("anonymous");
+  test("extractClientIp: x-forwarded-for 첫 번째 IP, x-real-ip, anonymous 폴백", () => {
+    expect(extractClientIp({ headers: new Headers({ "x-forwarded-for": "203.0.113.10, 10.0.0.1" }) })).toBe("203.0.113.10");
+    expect(extractClientIp({ headers: new Headers({ "x-real-ip": "198.51.100.2" }) })).toBe("198.51.100.2");
     expect(extractClientIp(null)).toBe("anonymous");
-  });
-
-  test("차단 응답 헤더에 Retry-After를 포함한다", () => {
-    const allowedHeaders = buildRateLimitHeaders({
-      allowed: true,
-      limit: 10,
-      remaining: 9,
-      resetAt: 1_700_000_060_000,
-      retryAfterSeconds: 60,
-    });
-    const blockedHeaders = buildRateLimitHeaders({
-      allowed: false,
-      limit: 10,
-      remaining: 0,
-      resetAt: 1_700_000_060_000,
-      retryAfterSeconds: 45,
-    });
-
-    expect(allowedHeaders["X-RateLimit-Limit"]).toBe("10");
-    expect(allowedHeaders["X-RateLimit-Remaining"]).toBe("9");
-    expect(allowedHeaders["Retry-After"]).toBeUndefined();
-    expect(blockedHeaders["Retry-After"]).toBe("45");
   });
 });

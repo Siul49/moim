@@ -67,6 +67,7 @@ describe("ScheduleRoomClient", () => {
       candidateEndHour: 22,
       participantCount: 0,
       status: "open",
+      createdAt: "2026-12-01T00:00:00Z",
       participants: [],
       commonSlots: [],
     };

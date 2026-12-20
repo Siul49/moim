@@ -203,14 +203,6 @@ describe("CreateScheduleClient 1화면 날짜 생성 및 복사 피드백", () =
           candidateDays: ["TUE", "THU"],
           candidateStartHour: 14,
           candidateEndHour: 17,
-          selectedSlots: [
-            "TUE-14",
-            "TUE-15",
-            "TUE-16",
-            "THU-14",
-            "THU-15",
-            "THU-16",
-          ],
         }}
       />,
     );

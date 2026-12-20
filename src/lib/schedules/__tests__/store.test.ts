@@ -434,4 +434,37 @@ describe("schedule store", () => {
       endHour: 21,
     });
   });
+
+  test("반례 C1·C2·C7 회귀: 게스트의 로그인 참여자 덮어쓰기 차단, 소요시간 미달 교집합 배제, 역순 날짜 정규 정렬", async () => {
+    const created = await createSchedule({
+      title: "불변 조건 회귀",
+      durationMinutes: 120,
+      candidateDays: ["2026-12-10", "2026-12-05"],
+      candidateStartHour: 10,
+      candidateEndHour: 15,
+    });
+
+    // C7: 역순 입력도 날짜 오름차순으로 정규 저장
+    const pub = await getSchedulePublic(created.id);
+    expect(pub?.candidateDays).toEqual(["2026-12-05", "2026-12-10"]);
+
+    // C1: 로그인 참여자("user-auth")와 같은 이름의 비로그인 게스트 제출 시 별도 행으로 격리
+    await addParticipantAvailability(created.id, {
+      name: "민지",
+      userId: "user-auth",
+      available: [{ day: "2026-12-05", startHour: 10, endHour: 11 }],
+    });
+    await addParticipantAvailability(created.id, {
+      name: "민지",
+      available: [{ day: "2026-12-05", startHour: 10, endHour: 11 }],
+    });
+
+    const authRow = await getScheduleParticipantForUser(created.id, "user-auth");
+    expect(authRow?.available).toEqual([{ day: "2026-12-05", startHour: 10, endHour: 11 }]);
+
+    // C2: 120분 모임에 60분(10~11시)만 겹치면 commonSlots에서 제외
+    const hostView = await getScheduleForHost(created.id, created.hostToken);
+    expect(hostView?.participants).toHaveLength(2);
+    expect(hostView?.commonSlots).toEqual([]);
+  });
 });
