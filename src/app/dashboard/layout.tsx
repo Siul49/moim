@@ -1,30 +1,19 @@
 import { ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { MoimTopBar, MoimShell } from "@/components/moim/reference-ui";
+import { MoimTopBar } from "@/components/moim/MoimTopBar";
 
-interface DashboardLayoutProps {
-  children: ReactNode;
-}
-
-export default async function DashboardLayout({
-  children,
-}: DashboardLayoutProps) {
+export default async function DashboardLayout({ children }: { children: ReactNode }) {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-
-  if (!user) {
-    redirect("/login");
-  }
+  if (!user) redirect("/login");
 
   return (
-    <MoimShell className="bg-brand-bg-light min-h-screen">
+    <main className="min-h-screen bg-brand-bg-light text-brand-text-primary">
       <MoimTopBar />
-      <div className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-16">
-        {children}
-      </div>
-    </MoimShell>
+      <div className="mx-auto max-w-6xl px-4 py-10 md:px-6 md:py-16">{children}</div>
+    </main>
   );
 }

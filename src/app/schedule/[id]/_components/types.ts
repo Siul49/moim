@@ -1,94 +1,32 @@
-import {
-  DAY_CODE_TO_JS_DAY,
-  DAY_LABELS,
-  formatDayShortLabel,
-  isDateKey,
-} from "@/lib/scheduling/format";
-import type { DayCode, ScheduleDayKey, TimeSlot } from "@/types/schedule";
+import type { HostSchedule, PublicSchedule, ScheduleParticipant } from "@/lib/schedules/store";
+import type { TimeSlot } from "@/types/schedule";
 
-export interface PublicSchedule {
-  id: string;
-  title: string;
-  durationMinutes: number;
-  candidateDays: ScheduleDayKey[];
-  candidateStartHour: number;
-  candidateEndHour: number;
-  participantCount: number;
-  status: "open" | "confirmed";
-  confirmedSlot?: TimeSlot;
-  creatorId?: string | null;
-}
+export { formatDayWithDate } from "@/lib/scheduling/format";
+export type { HostSchedule, PublicSchedule, ScheduleParticipant as HostParticipant };
 
-export interface HostParticipant {
-  id: string;
-  name: string;
-  available: TimeSlot[];
-  submittedAt: string;
-  userId?: string | null;
-}
-
-export interface HostSchedule extends PublicSchedule {
-  participants: HostParticipant[];
-  commonSlots: TimeSlot[];
-}
-
-/** 날짜 키면 "12/5(토)", 레거시 요일 코드면 가장 가까운 날짜를 붙여 표시 (예: "월요일 7/14") */
-export function formatDayWithDate(dayKey: ScheduleDayKey): string {
-  if (isDateKey(dayKey)) {
-    return formatDayShortLabel(dayKey);
-  }
-  const dayCode = dayKey as DayCode;
-  const jsDay = DAY_CODE_TO_JS_DAY[dayCode];
-  const label = DAY_LABELS[dayCode] ?? dayCode;
-  if (jsDay === undefined) {
-    return label;
-  }
-  const now = new Date();
-  const diff = (jsDay - now.getDay() + 7) % 7;
-  const target = new Date(now);
-  target.setDate(now.getDate() + diff);
-  return `${label} ${target.getMonth() + 1}/${target.getDate()}`;
-}
-
-export function containsSlot(container: TimeSlot, target: TimeSlot): boolean {
-  return (
-    container.day === target.day &&
-    container.startHour <= target.startHour &&
-    container.endHour >= target.endHour
-  );
-}
-
-function submittedStorageKey(scheduleId: string): string {
-  return `moim_submitted_${scheduleId}`;
-}
+const storageKey = (scheduleId: string) => `moim_submitted_${scheduleId}`;
 
 export function readSubmittedName(scheduleId: string): string {
   try {
-    return window.localStorage.getItem(submittedStorageKey(scheduleId)) ?? "";
+    return window.localStorage.getItem(storageKey(scheduleId)) ?? "";
   } catch {
     return "";
   }
 }
 
-export function rememberSubmittedName(
-  scheduleId: string,
-  participantName: string,
-) {
+export function rememberSubmittedName(scheduleId: string, participantName: string) {
   try {
-    window.localStorage.setItem(
-      submittedStorageKey(scheduleId),
-      participantName,
-    );
+    window.localStorage.setItem(storageKey(scheduleId), participantName);
   } catch {
-    // localStorage can be unavailable in private or restricted browser modes.
+    // private/restricted browser storage
   }
 }
 
 export function forgetSubmittedName(scheduleId: string) {
   try {
-    window.localStorage.removeItem(submittedStorageKey(scheduleId));
+    window.localStorage.removeItem(storageKey(scheduleId));
   } catch {
-    // localStorage can be unavailable in private or restricted browser modes.
+    // private/restricted browser storage
   }
 }
 
@@ -102,22 +40,19 @@ export function expandTimeSlotsToKeys(slots: readonly TimeSlot[]): string[] {
   return Array.from(keys);
 }
 
+/**
+ * 로그인 사용자는 userId로 매칭하고, 비로그인 게스트는 userId가 없는 행만 이름으로 매칭해 권한 격리를 유지한다.
+ */
 export function findMyParticipant(
   schedule: PublicSchedule | HostSchedule | null,
   identity: { userId?: string | null; submittedName?: string | null },
-): HostParticipant | null {
-  if (!schedule || !("participants" in schedule)) {
-    return null;
-  }
+): ScheduleParticipant | null {
+  if (!schedule || !("participants" in schedule)) return null;
   if (identity.userId) {
-    const byUserId = schedule.participants.find(
-      (p) => p.userId === identity.userId,
-    );
+    const byUserId = schedule.participants.find((p) => p.userId === identity.userId);
     if (byUserId) return byUserId;
   }
   const trimmedName = identity.submittedName?.trim();
-  if (trimmedName) {
-    return schedule.participants.find((p) => p.name === trimmedName) ?? null;
-  }
-  return null;
+  if (!trimmedName) return null;
+  return schedule.participants.find((p) => !p.userId && p.name === trimmedName) ?? null;
 }

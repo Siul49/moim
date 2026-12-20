@@ -9,14 +9,15 @@ import {
   buildPresetDateKeys,
   toggleDateSelection,
 } from "@/lib/scheduling/date-picker";
-import {
-  formatDayLabel,
-  formatDayShortLabel,
-  parseDateKey,
-} from "@/lib/scheduling/format";
+import { formatDayLabel, formatDayShortLabel, parseDateKey } from "@/lib/scheduling/format";
 import { cn } from "@/lib/utils";
 
-const WEEKDAY_HEADERS = ["일", "월", "화", "수", "목", "금", "토"];
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+const PRESETS: Array<["next5" | "weekdays" | "weekend", string]> = [
+  ["next5", "앞으로 5일"],
+  ["weekdays", "다가오는 평일"],
+  ["weekend", "다가오는 주말"],
+];
 
 export function DateCalendarPicker({
   selectedDates,
@@ -30,91 +31,57 @@ export function DateCalendarPicker({
   onLimitReached?: () => void;
 }) {
   const [today] = useState(() => new Date());
-  const currentYear = today.getFullYear();
-  const currentMonthIndex = today.getMonth();
+  const curY = today.getFullYear();
+  const curM = today.getMonth();
 
-  const [viewMonth, setViewMonth] = useState(() => {
+  const [view, setView] = useState(() => {
     const first = selectedDates[0] ? parseDateKey(selectedDates[0]) : null;
-    if (
-      first &&
-      (first.year > currentYear ||
-        (first.year === currentYear && first.month - 1 >= currentMonthIndex))
-    ) {
+    if (first && (first.year > curY || (first.year === curY && first.month - 1 >= curM))) {
       return { year: first.year, monthIndex: first.month - 1 };
     }
-    return { year: currentYear, monthIndex: currentMonthIndex };
+    return { year: curY, monthIndex: curM };
   });
 
-  const cells = useMemo(
-    () => buildMonthCalendarCells(viewMonth.year, viewMonth.monthIndex, today),
-    [viewMonth.year, viewMonth.monthIndex, today],
-  );
-
+  const cells = useMemo(() => buildMonthCalendarCells(view.year, view.monthIndex, today), [view, today]);
   const selectedSet = useMemo(() => new Set(selectedDates), [selectedDates]);
+  const canPrev = view.year > curY || (view.year === curY && view.monthIndex > curM);
 
-  const canGoPrevMonth =
-    viewMonth.year > currentYear ||
-    (viewMonth.year === currentYear &&
-      viewMonth.monthIndex > currentMonthIndex);
-
-  const moveMonth = (delta: number) => {
-    setViewMonth((prev) => {
-      const next = new Date(prev.year, prev.monthIndex + delta, 1);
+  const moveMonth = (delta: number) =>
+    setView((p) => {
+      const next = new Date(p.year, p.monthIndex + delta, 1);
       return { year: next.getFullYear(), monthIndex: next.getMonth() };
     });
-  };
 
-  const handleToggleDate = (dateKey: DateKey) => {
+  const handleToggle = (dateKey: DateKey) => {
     const result = toggleDateSelection(selectedDates, dateKey, maxCount);
-    if (result.limitReached) {
-      onLimitReached?.();
-      return;
-    }
+    if (result.limitReached) return onLimitReached?.();
     onChange(result.dates);
-  };
-
-  const applyPreset = (preset: "next5" | "weekdays" | "weekend") => {
-    const presetDates = buildPresetDateKeys(preset, today).slice(0, maxCount);
-    onChange(presetDates);
   };
 
   return (
     <div className="grid gap-4 rounded-2xl border border-brand-border-muted bg-brand-bg-light/50 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => applyPreset("next5")}
-            className="rounded-lg border border-brand-border-gray bg-white px-2.5 py-1 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple transition-colors"
-          >
-            앞으로 5일
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset("weekdays")}
-            className="rounded-lg border border-brand-border-gray bg-white px-2.5 py-1 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple transition-colors"
-          >
-            다가오는 평일
-          </button>
-          <button
-            type="button"
-            onClick={() => applyPreset("weekend")}
-            className="rounded-lg border border-brand-border-gray bg-white px-2.5 py-1 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple transition-colors"
-          >
-            다가오는 주말
-          </button>
+          {PRESETS.map(([preset, label]) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => onChange(buildPresetDateKeys(preset, today).slice(0, maxCount))}
+              className="rounded-lg border border-brand-border-gray bg-white px-2.5 py-1 text-xs font-bold text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple"
+            >
+              {label}
+            </button>
+          ))}
           <button
             type="button"
             onClick={() => onChange([])}
             disabled={selectedDates.length === 0}
-            className="rounded-lg border border-brand-border-gray bg-white px-2.5 py-1 text-xs font-bold text-brand-text-muted hover:border-brand-purple hover:text-brand-purple disabled:opacity-40 transition-colors"
+            className="rounded-lg border border-brand-border-gray bg-white px-2.5 py-1 text-xs font-bold text-brand-text-muted hover:border-brand-purple hover:text-brand-purple disabled:opacity-40"
           >
             초기화
           </button>
         </div>
-        <span className="text-xs font-extrabold text-brand-purple">
-          {selectedDates.length} / {maxCount}일 선택
-        </span>
+        <span className="text-xs font-extrabold text-brand-purple">{selectedDates.length} / {maxCount}일 선택</span>
       </div>
 
       <div className="rounded-2xl border border-brand-border-muted bg-white p-3 sm:p-4">
@@ -123,35 +90,25 @@ export function DateCalendarPicker({
             type="button"
             aria-label="이전 달"
             onClick={() => moveMonth(-1)}
-            disabled={!canGoPrevMonth}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-border-gray text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
+            disabled={!canPrev}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-border-gray text-brand-text-secondary hover:border-brand-purple disabled:cursor-not-allowed disabled:opacity-35"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <p className="text-sm font-extrabold text-brand-text-primary">
-            {viewMonth.year}년 {viewMonth.monthIndex + 1}월
-          </p>
+          <p className="text-sm font-extrabold text-brand-text-primary">{view.year}년 {view.monthIndex + 1}월</p>
           <button
             type="button"
             aria-label="다음 달"
             onClick={() => moveMonth(1)}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-border-gray text-brand-text-secondary hover:border-brand-purple hover:text-brand-purple transition-colors"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-brand-border-gray text-brand-text-secondary hover:border-brand-purple"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 text-center text-[11px] font-bold text-brand-text-muted pb-1.5">
-          {WEEKDAY_HEADERS.map((header, idx) => (
-            <div
-              key={header}
-              className={cn(
-                idx === 0 && "text-rose-500",
-                idx === 6 && "text-blue-600",
-              )}
-            >
-              {header}
-            </div>
+        <div className="grid grid-cols-7 gap-1 pb-1.5 text-center text-[11px] font-bold text-brand-text-muted">
+          {WEEKDAYS.map((h, i) => (
+            <div key={h} className={cn(i === 0 && "text-rose-500", i === 6 && "text-blue-600")}>{h}</div>
           ))}
         </div>
 
@@ -159,7 +116,6 @@ export function DateCalendarPicker({
           {cells.map((cell) => {
             const isSelected = selectedSet.has(cell.dateKey);
             const isDisabled = !cell.isCurrentMonth || cell.isPast;
-
             return (
               <button
                 key={cell.dateKey}
@@ -168,15 +124,15 @@ export function DateCalendarPicker({
                 aria-pressed={isSelected}
                 aria-label={formatDayLabel(cell.dateKey)}
                 disabled={isDisabled}
-                onClick={() => handleToggleDate(cell.dateKey)}
+                onClick={() => handleToggle(cell.dateKey)}
                 className={cn(
-                  "flex h-10 items-center justify-center rounded-xl text-sm font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-purple",
+                  "flex h-10 items-center justify-center rounded-xl text-sm font-bold transition-colors",
                   isDisabled
-                    ? "text-brand-text-light/40 cursor-not-allowed"
+                    ? "cursor-not-allowed text-brand-text-light/40"
                     : isSelected
                       ? "bg-brand-purple text-white shadow-sm"
                       : cell.isToday
-                        ? "border border-brand-purple text-brand-purple bg-brand-bg-light hover:bg-brand-purple-ring"
+                        ? "border border-brand-purple bg-brand-bg-light text-brand-purple"
                         : "text-brand-text-primary hover:bg-brand-bg-light",
                 )}
               >
@@ -190,26 +146,16 @@ export function DateCalendarPicker({
       {selectedDates.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
           {selectedDates.map((dateKey) => (
-            <span
-              key={dateKey}
-              className="inline-flex items-center gap-1 rounded-full border border-brand-border-muted bg-white px-2.5 py-1 text-xs font-bold text-brand-purple"
-            >
+            <span key={dateKey} className="inline-flex items-center gap-1 rounded-full border border-brand-border-muted bg-white px-2.5 py-1 text-xs font-bold text-brand-purple">
               {formatDayShortLabel(dateKey)}
-              <button
-                type="button"
-                aria-label={`${formatDayLabel(dateKey)} 제거`}
-                onClick={() => handleToggleDate(dateKey)}
-                className="rounded-full p-0.5 text-brand-text-muted hover:bg-brand-bg-muted hover:text-brand-purple"
-              >
+              <button type="button" aria-label={`${formatDayLabel(dateKey)} 제거`} onClick={() => handleToggle(dateKey)} className="rounded-full p-0.5 text-brand-text-muted hover:text-brand-purple">
                 <X className="h-3 w-3" />
               </button>
             </span>
           ))}
         </div>
       ) : (
-        <p className="text-xs font-semibold text-brand-text-muted">
-          달력에서 후보 날짜를 1개 이상 선택해 주세요.
-        </p>
+        <p className="text-xs font-semibold text-brand-text-muted">달력에서 후보 날짜를 1개 이상 선택해 주세요.</p>
       )}
     </div>
   );
