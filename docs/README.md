@@ -1,34 +1,22 @@
 # MOIM 문서 인덱스
 
-작성일: 2026-05-28
+이 문서는 현재 저장소에서 기준 문서와 보존 문서를 구분해 안내합니다.
 
-이 문서는 현재 repo에서 어떤 문서를 기준으로 읽어야 하는지 정리한 입구입니다.
+## 현재 기준 (V2)
 
-## 현재 기준
+1. `docs/v2/product-flow.md`
+   - 카카오톡 단톡방용 무로그인 특정 날짜(`YYYY-MM-DD`) 약속 조율기 단일 사용자 흐름과 4단계 리셋 기준 문서입니다.
+2. `README.md`
+   - 실행 방법, 검증 명령, 현재 V2 주요 기능 요약입니다.
+3. `ARCHITECTURE.md`
+   - 현재 코드베이스 폴더 구조와 모듈 경계 설명입니다.
 
-1. `docs/v1/prd.md`
-   - v1 제품 요구사항 정의서 (Supabase Auth 통합 및 MVP 기준).
-2. `docs/v1/ui-screen-modification-plan.md`
-   - docs/MOIM_role_screen 시안 기반 화면 수정 및 보완 계획서.
-3. `docs/v1/user-flow.md`
-   - guest-first, invite-link-first 제품 원칙을 정리한 원본 기준 문서입니다.
-4. `docs/v1/codex-work-context.md`
-   - 현재 개발 상태, 검증 명령, 다음 세션 시작 프롬프트를 담은 handoff 문서입니다.
-5. `docs/business-plan/MOIM_2026_학생창업유망팀300_사업계획서.docx`
-   - MOIM 서비스 공식 사업계획서 (Word 포맷)
+## 참고 및 보존 문서 (V1 아카이브)
 
-## 설문 및 기초 데이터
-
-- `docs/startup-data/`: 창업 유관 공공 데이터 분석 결과 파일들을 담고 있습니다. (원시 설문 응답 CSV는 개인정보 보호를 위해 공개 저장소에서 제거되었습니다.)
-
-## 보존 및 아카이브 문서
-
-- `docs/v1/prd.md`: v1 제품 요구사항 정의서 (Supabase Auth 통합 및 MVP 기준).
-- `docs/v1/ui-screen-modification-plan.md`: docs/MOIM_role_screen 시안 기반 화면 수정 및 보완 계획서.
-- `docs/v1/user-flow.md`: guest-first, invite-link-first 제품 원칙을 정리한 원본 기준 문서입니다.
-- `docs/v1/provided-documents-summary.md`: 이전 제공 문서 요약입니다.
-- `docs/business-plan/drafts/`: 공식 사업계획서의 예전 백업본 및 초안입니다. (과거 HWPX 문서는 개인정보 보호를 위해 공개 저장소에서 제거되었습니다.)
-
-## 읽는 순서
-
-새 팀원이나 새 Codex 세션은 `README.md`를 본 뒤 이 파일을 읽고, 개발 작업 전에는 `docs/v1/codex-work-context.md`의 현재 repo 상태를 다시 확인합니다.
+- `docs/v1/prd.md`: 초기 v1 제품 요구사항 정의서 (외부 캘린더 동기화 포함 구버전 기획)
+- `docs/v1/user-flow.md`: v1 게스트 퍼스트 원본 흐름 문서
+- `docs/v1/ui-screen-modification-plan.md`: 초기 화면 시안 수정 계획서
+- `docs/v1/codex-work-context.md`: 이전 v1 작업 handoff 기록
+- `docs/v1/provided-documents-summary.md`: 이전 제공 문서 요약
+- `docs/startup-data/`: 창업 유관 공공 데이터 분석 자료 (원시 설문 응답 CSV는 개인정보 보호를 위해 공개 저장소에서 제거됨)
+- `docs/business-plan/`: 과거 사업계획서 아카이브 (HWPX 원본은 개인정보 보호를 위해 제거됨)

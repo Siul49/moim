@@ -28,49 +28,46 @@ MOIM/
 │   ├── 📁 app/                    # Next.js App Router — 페이지 & API 라우팅
 │   │   ├── 📁 (auth)/             # 인증 관련 페이지 (login, signup, forgot-password 등)
 │   │   ├── 📁 api/                # Route Handlers
-│   │   │   ├── auth/              # Supabase Auth 콜백·프로필·세션
-│   │   │   ├── calendar/          # 통합 캘린더 상태·일정 조회
-│   │   │   ├── everytime/         # 에브리타임 시간표 변환
-│   │   │   ├── google/            # Google Calendar OAuth·일정 조회/생성
-│   │   │   ├── icloud/            # iCloud CalDAV 연결·일정 조회/생성
-│   │   │   ├── naver/             # Naver Calendar OAuth·일정 조회/생성
-│   │   │   └── schedules/         # 모임 생성·조회·가용시간·Gemini AI 해설
-│   │   ├── 📁 calendar/connect/   # 캘린더 연동 설정 페이지
-│   │   ├── 📁 dashboard/          # 로그인 사용자 대시보드·모임 목록·설정
+│   │   │   ├── auth/              # Supabase Auth 콜백·프로필·세션·네이버 로그인
+│   │   │   ├── og/                # 동적 카카오톡 OG 카드 PNG 생성
+│   │   │   └── schedules/         # 모임 생성·조회·가용시간·확정·.ics·Gemini AI 해설
+│   │   ├── 📁 dashboard/          # 로그인 사용자 대시보드·모임 목록·프로필 설정
 │   │   ├── 📁 schedule/           # 스케줄링 핵심 도메인
-│   │   │   ├── 📁 create/         # /schedule/create → 호스트가 일정 생성
-│   │   │   └── 📁 [id]/           # /schedule/:id → 참여자 입력·히트맵·결과
-│   │   ├── layout.tsx             # 루트 레이아웃 (Pretendard 폰트)
+│   │   │   ├── 📁 create/         # /schedule/create → 무로그인 1화면 날짜 선택 생성
+│   │   │   └── 📁 [id]/           # /schedule/:id → 참여자 입력·수정·히트맵·확정
+│   │   ├── layout.tsx             # 루트 레이아웃 (Pretendard 폰트·기본 OG 메타태그)
 │   │   ├── page.tsx               # / → 랜딩 페이지
 │   │   └── globals.css            # 전역 CSS + 디자인 토큰
 │   │
 │   ├── 📁 components/             # 재사용 가능한 UI 컴포넌트
 │   │   ├── 📁 ui/                 # shadcn/ui 원시 컴포넌트
-│   │   └── 📁 moim/               # 도메인 공용 컴포넌트 (소셜 인증, 약관 모달 등)
+│   │   └── 📁 moim/               # 도메인 공용 컴포넌트 (상단바, 히트맵, 약관 모달 등)
 │   │
 │   ├── 📁 features/               # Zod 스키마 및 도메인 검증 로직
 │   │   ├── auth/                  # 로그인·회원가입·프로필 스키마
-│   │   └── schedules/             # 모임 생성 스키마
+│   │   └── schedules/             # 모임 생성·확정·응답 스키마 (`ScheduleDayKey`)
 │   │
-│   ├── 📁 lib/                    # 비즈니스 로직 & 외부 연동
-│   │   ├── 📁 scheduling/         # ⭐ 핵심 알고리즘 (순수 함수 + __tests__)
+│   ├── 📁 lib/                    # 비즈니스 로직 & 유틸리티
+│   │   ├── 📁 scheduling/         # 순수 스케줄링 알고리즘 (+ __tests__)
 │   │   │   ├── availability.ts    # 가용시간 교집합 연산
-│   │   │   ├── calendar-busy.ts   # 외부 캘린더 일정 → 바쁨 블록 변환
-│   │   │   ├── free-slots.ts      # 빈 시간 슬롯 계산
-│   │   │   ├── ics-parser.ts      # .ics 파일 파싱
-│   │   │   └── time-slot.ts       # 시간 슬롯 유틸 (정렬, 병합)
+│   │   │   ├── calendar-board.ts  # 대시보드 주간 캘린더 보드 배치
+│   │   │   ├── confirmed-calendar.ts # 확정 일정 KST 환산·공지·Google 웹 URL
+│   │   │   ├── date-picker.ts     # 월간 달력 격자·프리셋·최대 14일 토글
+│   │   │   ├── fallback-slots.ts  # 전원 불가 시 최다 참석 대안 추천
+│   │   │   ├── format.ts          # 날짜(`YYYY-MM-DD`)·요일 파싱·정렬·포맷 SSOT
+│   │   │   ├── grid-drag.ts       # 모바일 터치·마우스 직사각형 범위 드래그 계산
+│   │   │   ├── schedule-template.ts # 이전 모임 설정 복제
+│   │   │   └── time-slot.ts       # 시간 슬롯 정렬·병합
 │   │   ├── 📁 schedules/          # Prisma 기반 일정 저장소·호스트 쿠키
-│   │   ├── 📁 gemini/             # Gemini AI 추천 일정 한 줄 해설
-│   │   ├── 📁 calendar/           # 캘린더 통합 어댑터 (Google/iCloud/Manual/Photo)
-│   │   ├── 📁 google/             # Google Calendar API 클라이언트
-│   │   ├── 📁 caldav/             # iCloud CalDAV 클라이언트
-│   │   ├── 📁 naver/              # Naver Calendar API 클라이언트
-│   │   ├── 📁 everytime/          # 에브리타임 URL 스크래퍼·ICS 변환
-│   │   ├── 📁 ics/                # .ics 빌더·파서
-│   │   ├── 📁 supabase/           # Supabase 브라우저·서버·어드민 클라이언트
-│   │   └── prisma.ts, crypto.ts, api-handler.ts, errors.ts, utils.ts
+│   │   ├── 📁 gemini/             # Gemini AI 추천·대안 요약 해설 + 폴백
+│   │   ├── 📁 og/                 # 동적 OG 카드 뷰모델·템플릿·폰트 로더
+│   │   ├── 📁 ics/                # 확정 일정 .ics 빌더·파서
+│   │   ├── 📁 browser/            # 클립보드 복사·인앱 브라우저 감지
+│   │   ├── 📁 auth/               # 세션·안전 리다이렉트·네이버 OAuth 로그인
+│   │   ├── 📁 supabase/           # Supabase 브라우저·서버·어드민 클라이언트·모킹 가드
+│   │   └── prisma.ts, api-handler.ts, errors.ts, utils.ts
 │   │
-│   ├── 📁 types/                  # TypeScript 도메인 타입 정의
+│   ├── 📁 types/                  # TypeScript 도메인 타입 정의 (`schedule.ts`, `user.ts`)
 │   └── test-setup.ts              # Vitest 전역 설정
 │
 ├── 📁 prisma/                     # Prisma PostgreSQL 스키마 (public, auth)

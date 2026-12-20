@@ -1,12 +1,12 @@
 # MOIM
 
-MOIM은 주최자가 모임 링크를 만들고, 참여자가 로그인 없이 가능한 시간을 제출하면 공통 가능한 시간과 Gemini AI 한 줄 맥락 해설을 추천해 주는 일정 조율 앱입니다.
+MOIM은 로그인 없이 15초 만에 특정 날짜(`YYYY-MM-DD`) 후보 모임 링크를 만들어 카카오톡 단톡방에 공유하고, 모바일 드래그로 가능 시간을 모아 확정·공지·캘린더 추가까지 끝내는 약속 조율 웹 앱입니다.
 
 ## 빠른 시작
 
 ```powershell
 npm ci
-# .env.example을 복사해 .env를 만들고 PostgreSQL(Supabase 또는 로컬 Postgres) DATABASE_URL 설정
+# .env.example을 복사해 .env를 만들고 Supabase PostgreSQL DATABASE_URL / DIRECT_URL 및 Auth 키 설정
 npx prisma db push
 npm run dev
 ```
@@ -29,22 +29,23 @@ PostgreSQL 없이 순수 유닛 테스트만 빠르게 검증하려면:
 npx vitest run --exclude "src/lib/schedules/__tests__/store.test.ts"
 ```
 
-## 주요 구현 기능 (v1 기준)
+## 주요 구현 기능 (V2 기준)
 
-- **게스트 우선 일정 조율**: 로그인 없이 모임 생성(`/schedule/create`) 및 참여·히트맵·결과 확인(`/schedule/[id]`)
-- **캘린더·시간표 연동**: Google Calendar OAuth, iCloud CalDAV, Naver Calendar, `.ics` 파서/빌더, 에브리타임 시간표 연동
-- **AI 추천 해설**: Gemini 2.5 Flash 기반 1순위·차선책 비교, 최다 참석 대안 안내 및 요약 폴백 (`/api/schedules/[id]/insight`)
-- **통합 인증 및 대시보드**: Supabase Auth 기반 로그인·대시보드(`/dashboard`, `/dashboard/meetings`, `/dashboard/settings`)
+- **무로그인 1화면 특정 날짜 생성**: 로그인 없이 제목·소요 시간·달력 특정 날짜(최대 14일)·시간 범위만 골라 초대 링크 발급 (`/schedule/create`)
+- **단톡방 공유·모바일 드래그 응답**: 카카오톡 동적 OG 카드(`/api/og/schedule/[id]`), 모바일 터치 드래그 입력, 참여자 응답 수정·재제출 (`/schedule/[id]`)
+- **추천·최다 참석 대안·AI 요약**: 전원 가능 시간 1·2순위와 불참자 최소화 대안, Gemini 2.5 Flash 해설(API 키 미설정 시 사실 기반 요약 폴백, `/api/schedules/[id]/insight`)
+- **확정 마무리**: 단톡방 확정 공지 1탭 복사, `.ics` 다운로드(`/api/schedules/[id]/ics`), Google 캘린더 웹 일정 추가, 같은 설정으로 다음 모임 복제
+- **선택적 계정·대시보드**: Supabase Auth 기반 로그인 후 내가 만들거나 참여한 모임 목록 관리(`/dashboard`, `/dashboard/meetings`, `/dashboard/settings`)
 
 ## 먼저 읽을 문서
 
-1. `docs/README.md`: 현재 문서 기준과 v1/v2 구분
-2. `docs/v1/prd.md`: 제품 요구사항 정의서
-3. `ARCHITECTURE.md`: 코드 구조와 테스트 전략
+1. `docs/v2/product-flow.md`: 현재 V2 단일 사용자 흐름 및 리셋 기준 문서
+2. `docs/README.md`: 문서 인덱스와 v1 보존 문서 구분
+3. `ARCHITECTURE.md`: 현재 코드 폴더 구조와 테스트 전략
 4. `convention.md`: 커밋, 브랜치, 이슈, PR 규칙
 5. `.agents/docs/`: AI 에이전트용 도메인·실행계획·파일인덱스·API 명세
 
 ## 현재 안정성 기준
 
-- CI(`.github/workflows/ci.yml`)는 PostgreSQL 16 서비스 위에서 `lint → test → build → Chromium E2E`를 실행합니다.
+- CI(`.github/workflows/ci.yml`)는 PostgreSQL 16 서비스 위에서 `Prisma db push → lint → test → build → Chromium E2E`를 실행합니다.
 - `.env`, 로컬 DB, Playwright 결과물, 문서 제출용 바이너리는 Git에 올리지 않습니다.
