@@ -5,6 +5,7 @@ import {
   getSchedulePublic,
 } from "@/lib/schedules/store";
 import { createApiHandler } from "@/lib/api-handler";
+import { RATE_LIMIT_POLICIES } from "@/lib/rate-limit";
 import { submitAvailabilitySchema } from "@/features/schedules/schedule.schema";
 
 export const runtime = "nodejs";
@@ -17,6 +18,7 @@ export const POST = createApiHandler<
   {
     bodySchema: submitAvailabilitySchema,
     loadSession: true,
+    rateLimit: RATE_LIMIT_POLICIES.submitAvailability,
   },
   async ({ session, body, params }) => {
     const { id } = params;

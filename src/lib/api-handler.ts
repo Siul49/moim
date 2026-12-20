@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getSession, Session } from "@/lib/auth/session";
+import { MoimError } from "@/lib/errors";
+import { logServerError } from "@/lib/observability";
+import {
+  buildRateLimitHeaders,
+  checkRateLimit,
+  extractClientIp,
+  RateLimitPolicy,
+  shouldBypassRateLimit,
+} from "@/lib/rate-limit";
 
 export interface ApiContext<TBody = unknown, TParams = unknown> {
   req: NextRequest;
@@ -15,6 +24,7 @@ export interface ApiHandlerOptions<
   requireAuth?: boolean;
   loadSession?: boolean;
   bodySchema?: TBodySchema;
+  rateLimit?: RateLimitPolicy;
 }
 
 /**
@@ -34,6 +44,24 @@ export function createApiHandler<
     routeContext?: { params: Promise<TParams> } | unknown,
   ): Promise<NextResponse | Response> {
     try {
+      // 0. Rate Limit 검사 (설정된 엔드포인트에 한함)
+      let rateLimitHeaders: Record<string, string> | null = null;
+      if (options.rateLimit && !shouldBypassRateLimit()) {
+        const clientIp = extractClientIp(req);
+        const rateLimitResult = checkRateLimit(options.rateLimit, clientIp);
+        rateLimitHeaders = buildRateLimitHeaders(rateLimitResult);
+        if (!rateLimitResult.allowed) {
+          return NextResponse.json(
+            {
+              success: false,
+              code: "RATE_LIMITED",
+              message: "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+            },
+            { status: 429, headers: rateLimitHeaders },
+          );
+        }
+      }
+
       // 1. Next.js 동적 라우트 params 비동기 추출
       let params: TParams = {} as TParams;
       if (
@@ -78,14 +106,22 @@ export function createApiHandler<
         body = parseResult.data;
       }
 
-      return await handler({
+      const response = await handler({
         req,
         session,
         body: body as z.infer<TBodySchema>,
         params,
       });
+
+      if (rateLimitHeaders) {
+        for (const [key, value] of Object.entries(rateLimitHeaders)) {
+          response.headers.set(key, value);
+        }
+      }
+
+      return response;
     } catch (err) {
-      return apiErrorHandler(err);
+      return apiErrorHandler(err, req);
     }
   };
 }
@@ -107,18 +143,23 @@ async function parseRequestBody(
   }
 }
 
-import { MoimError } from "@/lib/errors";
-
 /**
  * API 처리 도중 발생한 예외를 일관된 형식으로 로깅하고 응답으로 포맷팅합니다.
  */
-function apiErrorHandler(err: unknown): NextResponse {
+function apiErrorHandler(err: unknown, req?: NextRequest): NextResponse {
   // 1. Next.js 내장 특수 에러(Redirect, NotFound)는 프레임워크가 직접 처리하도록 throw
   if (isRedirectError(err) || isNotFoundError(err)) {
     throw err;
   }
 
-  console.error("[API handler error]:", err);
+  logServerError({
+    event: "api_error",
+    path: req?.nextUrl?.pathname,
+    method: req?.method,
+    statusCode: err instanceof MoimError ? err.statusCode : 500,
+    code: err instanceof MoimError ? err.code : undefined,
+    error: err,
+  });
 
   const isDev = process.env.NODE_ENV === "development";
   const errInstance = err instanceof Error ? err : null;

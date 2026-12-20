@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getScheduleResult } from "@/lib/schedules/store";
 import { createApiHandler } from "@/lib/api-handler";
+import { RATE_LIMIT_POLICIES } from "@/lib/rate-limit";
 import {
   buildFallbackInsightSummary,
   generateScheduleInsight,
@@ -17,7 +18,7 @@ export const dynamic = "force-dynamic";
  * Gemini 키 미설정·호출 실패 시에도 사실 기반 요약 폴백을 돌려주며 200으로 응답한다.
  */
 export const GET = createApiHandler<z.ZodTypeAny, { id: string }>(
-  {},
+  { rateLimit: RATE_LIMIT_POLICIES.scheduleInsight },
   async ({ params }) => {
     const { id } = params;
 

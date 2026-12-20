@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { describe, test, expect, vi, beforeEach, afterEach } from "vitest";
 import { createApiHandler } from "../api-handler";
-import { NextRequest } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
+import { resetRateLimitStore } from "../rate-limit";
 
 // Next.js의 redirect, notFound 에러 유틸 모킹
 vi.mock("next/navigation", () => {
@@ -124,5 +125,33 @@ describe("apiErrorHandler inside createApiHandler", () => {
     expect(body.devHint).toBeUndefined();
     expect(body.envStatus).toBeUndefined();
     expect(body.errorType).toBeUndefined();
+  });
+
+  test("rateLimit 정책을 초과하면 429와 Retry-After 헤더를 반환한다", async () => {
+    resetRateLimitStore();
+    const handler = createApiHandler(
+      {
+        rateLimit: { id: "api-handler-test", limit: 2, windowMs: 60_000 },
+      },
+      async () => NextResponse.json({ ok: true }),
+    );
+
+    const makeReq = () =>
+      new NextRequest("http://localhost/api/test", {
+        headers: { "x-forwarded-for": "203.0.113.99" },
+      });
+
+    const first = await handler(makeReq());
+    const second = await handler(makeReq());
+    const third = await handler(makeReq());
+    const thirdBody = await third.json();
+
+    expect(first.status).toBe(200);
+    expect(first.headers.get("X-RateLimit-Remaining")).toBe("1");
+    expect(second.status).toBe(200);
+    expect(second.headers.get("X-RateLimit-Remaining")).toBe("0");
+    expect(third.status).toBe(429);
+    expect(third.headers.get("Retry-After")).toBeTruthy();
+    expect(thirdBody.code).toBe("RATE_LIMITED");
   });
 });
