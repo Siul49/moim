@@ -9,8 +9,6 @@ if (existsSync(".env.test")) {
   dotenv.config();
 }
 
-process.env.DATABASE_URL ||= "file:./dev.db";
-
 const [command, ...args] = process.argv.slice(2);
 
 if (!command) {

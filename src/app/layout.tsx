@@ -5,44 +5,12 @@ import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 import { cn } from "@/lib/utils";
-import {
-  getAppBaseUrl,
-  OG_IMAGE_HEIGHT,
-  OG_IMAGE_WIDTH,
-} from "@/lib/og/schedule-og";
+import { getAppBaseUrl, OG_IMAGE_HEIGHT, OG_IMAGE_WIDTH } from "@/lib/og/schedule-og";
 
 const pretendard = localFont({
   src: [
-    {
-      path: "./fonts/Pretendard-Light.woff2",
-      weight: "300",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Pretendard-Regular.woff2",
-      weight: "400",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Pretendard-Medium.woff2",
-      weight: "500",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Pretendard-SemiBold.woff2",
-      weight: "600",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Pretendard-Bold.woff2",
-      weight: "700",
-      style: "normal",
-    },
-    {
-      path: "./fonts/Pretendard-ExtraBold.woff2",
-      weight: "800",
-      style: "normal",
-    },
+    { path: "./fonts/Pretendard-Regular.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/Pretendard-Bold.woff2", weight: "700", style: "normal" },
   ],
   variable: "--font-pretendard",
 });
@@ -68,14 +36,7 @@ export const metadata: Metadata = {
     siteName: "MOIM",
     locale: "ko_KR",
     type: "website",
-    images: [
-      {
-        url: "/api/og/default",
-        width: OG_IMAGE_WIDTH,
-        height: OG_IMAGE_HEIGHT,
-        alt: DEFAULT_TITLE,
-      },
-    ],
+    images: [{ url: "/api/og/default", width: OG_IMAGE_WIDTH, height: OG_IMAGE_HEIGHT, alt: DEFAULT_TITLE }],
   },
   twitter: {
     card: "summary_large_image",
@@ -87,9 +48,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+}: Readonly<{ children: React.ReactNode }>) {
   const enableVercelTelemetry = process.env.VERCEL === "1";
 
   return (
