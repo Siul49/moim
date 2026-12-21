@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createApiHandler } from "@/lib/api-handler";
+import { completeProfile, ProfileConflictError } from "@/lib/profiles";
 import {
   normalizePhoneNumber,
   socialProfileSchema,
@@ -11,24 +11,19 @@ export const dynamic = "force-dynamic";
 export const POST = createApiHandler(
   { requireAuth: true, bodySchema: socialProfileSchema },
   async ({ session, body }) => {
-    const now = new Date().toISOString();
-    const supabase = await createClient();
-    const { data: profile, error } = await supabase
-      .from("profiles")
-      .update({
-        phone_number: normalizePhoneNumber(body.phoneNumber),
-        is_age_over_14: body.isAgeOver14,
-        terms_agreed_at: body.termsAgreed ? now : null,
-        privacy_agreed_at: body.privacyAgreed ? now : null,
-        marketing_agreed: body.marketingAgreed,
-        event_sms_agreed: body.eventSmsAgreed,
-      })
-      .eq("id", session!.userId)
-      .select()
-      .maybeSingle();
-
-    if (error) {
-      if (error.code === "23505" || /unique|duplicate/i.test(error.message)) {
+    const now = new Date();
+    let profile;
+    try {
+      profile = await completeProfile(session!.userId, {
+        phoneNumber: normalizePhoneNumber(body.phoneNumber),
+        isAgeOver14: body.isAgeOver14,
+        termsAgreedAt: body.termsAgreed ? now : null,
+        privacyAgreedAt: body.privacyAgreed ? now : null,
+        marketingAgreed: body.marketingAgreed,
+        eventSmsAgreed: body.eventSmsAgreed,
+      });
+    } catch (err) {
+      if (err instanceof ProfileConflictError) {
         return NextResponse.json(
           {
             success: false,
@@ -38,7 +33,7 @@ export const POST = createApiHandler(
           { status: 409 },
         );
       }
-      throw error;
+      throw err;
     }
     if (!profile)
       return NextResponse.json(
@@ -52,7 +47,7 @@ export const POST = createApiHandler(
       user: {
         id: profile.id,
         email: profile.email,
-        phoneNumber: profile.phone_number,
+        phoneNumber: profile.phoneNumber,
         nickname: profile.nickname,
       },
     });

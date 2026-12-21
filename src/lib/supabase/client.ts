@@ -14,11 +14,6 @@ export function createClient() {
       document.cookie,
     );
     const resolvedNickname = nickname || "e2e_user";
-    const profileResult = async () => ({
-      data: uid ? { nickname: resolvedNickname } : null,
-      error: null,
-    });
-
     return {
       auth: {
         getUser: async () =>
@@ -73,30 +68,6 @@ export function createClient() {
           error: null,
         }),
       },
-      from: (table: string) => ({
-        select: () => ({
-          eq: () => ({
-            maybeSingle:
-              table === "profiles"
-                ? profileResult
-                : async () => ({ data: null, error: null }),
-            single:
-              table === "profiles"
-                ? profileResult
-                : async () => ({ data: null, error: null }),
-          }),
-        }),
-        update: () => ({
-          eq: () => ({
-            select: () => ({
-              single: async () => ({
-                data: uid ? { id: uid } : null,
-                error: null,
-              }),
-            }),
-          }),
-        }),
-      }),
     } as any;
   }
 

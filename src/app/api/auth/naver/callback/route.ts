@@ -5,6 +5,7 @@ import {
   getNaverUser,
   STATE_COOKIE,
 } from "@/lib/auth/naver";
+import { findProfileForNaverLogin, isNicknameTaken } from "@/lib/profiles";
 import { createAdminClient, createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -46,41 +47,15 @@ export async function GET(req: NextRequest) {
     const authEmail = resolveEmail(naverId, email);
     const admin = createAdminClient();
 
-    const findProfile = async () => {
-      const byId = await admin
-        .from("profiles")
-        .select("id, phone_number, terms_agreed_at, naver_id")
-        .eq("naver_id", naverId)
-        .maybeSingle();
-      if (byId.error) throw byId.error;
-      if (byId.data) return byId.data;
-
-      const byEmail = await admin
-        .from("profiles")
-        .select("id, phone_number, terms_agreed_at, naver_id")
-        .eq("email", authEmail)
-        .maybeSingle();
-      if (byEmail.error) throw byEmail.error;
-      if (byEmail.data && !byEmail.data.naver_id) {
-        const backfill = await admin
-          .from("profiles")
-          .update({ naver_id: naverId })
-          .eq("id", byEmail.data.id);
-        if (backfill.error) throw backfill.error;
-      }
-      return byEmail.data;
-    };
+    const findProfile = () => findProfileForNaverLogin(naverId, authEmail);
 
     let existingProfile = await findProfile();
     let isNewUser = false;
 
     if (!existingProfile) {
-      const { data: nickTaken } = await admin
-        .from("profiles")
-        .select("id")
-        .eq("nickname", nickname)
-        .maybeSingle();
-      const finalNickname = nickTaken ? `naver_${naverId}` : nickname;
+      const finalNickname = (await isNicknameTaken(nickname))
+        ? `naver_${naverId}`
+        : nickname;
 
       const { error: createError } = await admin.auth.admin.createUser({
         email: authEmail,
@@ -102,7 +77,7 @@ export async function GET(req: NextRequest) {
     }
 
     const profileComplete =
-      !!existingProfile?.phone_number && !!existingProfile?.terms_agreed_at;
+      !!existingProfile?.phoneNumber && !!existingProfile?.termsAgreedAt;
     const { data: linkData, error: linkError } =
       await admin.auth.admin.generateLink({
         type: "magiclink",

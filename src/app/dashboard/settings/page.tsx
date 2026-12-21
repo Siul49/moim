@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Save, User } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { fetchMyProfile } from "@/lib/profiles/client";
 
 export default function DashboardSettingsPage() {
   const [loading, setLoading] = useState(true);
@@ -21,13 +22,9 @@ export default function DashboardSettingsPage() {
       } = await supabase.auth.getUser();
       if (user) {
         setEmail(user.email || "");
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("*")
-          .eq("id", user.id)
-          .maybeSingle();
+        const profile = await fetchMyProfile();
         setNickname(profile?.nickname || user.user_metadata?.nickname || "");
-        setPhoneNumber(profile?.phone_number || "");
+        setPhoneNumber(profile?.phoneNumber || "");
       }
       setLoading(false);
     })();
@@ -40,24 +37,18 @@ export default function DashboardSettingsPage() {
     setMessage("");
     setIsError(false);
     try {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw new Error("사용자 정보를 찾을 수 없습니다.");
-      const { error: profileError } = await supabase
-        .from("profiles")
-        .update({
-          email,
-          nickname,
-          phone_number: phoneNumber,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", user.id)
-        .select("id")
-        .single();
-      if (profileError) throw profileError;
+      const res = await fetch("/api/auth/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nickname, phoneNumber }),
+      });
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.success)
+        throw new Error(result?.message || "업데이트 중 오류가 발생했습니다.");
+      setNickname(result.user.nickname ?? nickname);
+      setPhoneNumber(result.user.phoneNumber ?? "");
       const { error: userError } = await supabase.auth.updateUser({
-        data: { nickname },
+        data: { nickname: result.user.nickname ?? nickname },
       });
       if (userError) throw userError;
       setMessage("프로필 설정이 저장되었습니다.");

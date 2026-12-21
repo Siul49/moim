@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { MoimTopBar } from "@/components/moim/MoimTopBar";
 import { useGridDragSelection } from "@/hooks/useGridDragSelection";
 import { formatCandidateDaysSummary } from "@/lib/og/schedule-og";
+import { fetchMyProfile } from "@/lib/profiles/client";
 import { formatDayLabel, formatHour } from "@/lib/scheduling/format";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -77,19 +78,14 @@ export function ScheduleRoomClient({
     supabase.auth.getUser().then(({ data: { user } }) => {
       if (!user) return;
       setCurrentUser(user);
-      supabase
-        .from("profiles")
-        .select("nickname")
-        .eq("id", user.id)
-        .maybeSingle()
-        .then(({ data: profile }) => {
-          const nick =
-            profile?.nickname ||
-            user.user_metadata?.nickname ||
-            user.email?.split("@")[0] ||
-            "";
-          if (nick) setName((prev) => prev || nick);
-        });
+      fetchMyProfile().then((profile) => {
+        const nick =
+          profile?.nickname ||
+          user.user_metadata?.nickname ||
+          user.email?.split("@")[0] ||
+          "";
+        if (nick) setName((prev) => prev || nick);
+      });
     });
   }, []);
 

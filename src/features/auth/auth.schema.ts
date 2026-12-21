@@ -61,6 +61,12 @@ const termsShape = {
   eventSmsAgreed: z.boolean().default(false),
 };
 
+const nicknameSchema = z
+  .string()
+  .trim()
+  .min(2, "닉네임은 2자 이상이어야 합니다.")
+  .max(20, "닉네임은 20자 이하여야 합니다.");
+
 export const signupSchema = z
   .object({
     email: z
@@ -69,11 +75,7 @@ export const signupSchema = z
       .toLowerCase()
       .email("올바른 이메일 주소를 입력해 주세요."),
     phoneNumber: phoneSchema,
-    nickname: z
-      .string()
-      .trim()
-      .min(2, "닉네임은 2자 이상이어야 합니다.")
-      .max(20, "닉네임은 20자 이하여야 합니다."),
+    nickname: nicknameSchema,
     password: passwordSchema,
     passwordConfirm: z.string(),
     ...termsShape,
@@ -86,6 +88,21 @@ export const signupSchema = z
 export const socialProfileSchema = z.object({
   phoneNumber: phoneSchema,
   ...termsShape,
+});
+
+/** 계정 설정 저장: 전화번호는 비워 두면 null, 입력하면 010-0000-0000 형태로 정규화한다. */
+export const profileSettingsSchema = z.object({
+  nickname: nicknameSchema,
+  phoneNumber: z
+    .string()
+    .trim()
+    .optional()
+    .transform((v) => (v ? v : null))
+    .refine(
+      (v) => v === null || isValidPhoneNumber(v),
+      "전화번호는 010-0000-0000 또는 01000000000 형식이어야 합니다.",
+    )
+    .transform((v) => (v === null ? null : normalizePhoneNumber(v))),
 });
 
 export const loginSchema = z.object({
@@ -105,4 +122,5 @@ export const forgotPasswordSchema = z.object({
 export type SignupInput = z.infer<typeof signupSchema>;
 export type SocialProfileInput = z.infer<typeof socialProfileSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
+export type ProfileSettingsInput = z.infer<typeof profileSettingsSchema>;
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;

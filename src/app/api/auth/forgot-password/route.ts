@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createApiHandler } from "@/lib/api-handler";
+import { findProfileByEmail } from "@/lib/profiles";
 import { forgotPasswordSchema } from "@/features/auth/auth.schema";
 
 export const dynamic = "force-dynamic";
@@ -10,12 +11,8 @@ export const POST = createApiHandler(
   async ({ req, body: { email } }) => {
     const supabase = await createClient();
     const normalized = email.trim().toLowerCase();
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id")
-      .eq("email", normalized)
-      .maybeSingle();
-    if (profileError || !profile) {
+    const profile = await findProfileByEmail(normalized);
+    if (!profile) {
       return NextResponse.json(
         { success: false, message: "가입되지 않은 이메일 주소입니다." },
         { status: 404 },

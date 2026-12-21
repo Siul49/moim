@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma";
+import { randomUUID } from "node:crypto";
+import { createProfileForE2E, ProfileConflictError } from "@/lib/profiles";
 import { createApiHandler } from "@/lib/api-handler";
 import {
   normalizePhoneNumber,
@@ -16,19 +17,21 @@ export const POST = createApiHandler(
     const normalizedPhone = normalizePhoneNumber(body.phoneNumber);
 
     if (process.env.E2E_TEST === "true") {
-      const mockUid = `e2e_user_${Date.now()}`;
-      await prisma.user.create({
-        data: {
+      const mockUid = randomUUID();
+      try {
+        await createProfileForE2E({
           id: mockUid,
           email: normalizedEmail,
-          phoneNumber: normalizedPhone,
           nickname: body.nickname,
-          passwordHash: "$2a$10$abcdefghijklmnopqrstuv",
-          isAgeOver14: true,
-          termsAgreedAt: new Date(),
-          privacyAgreedAt: new Date(),
-        },
-      });
+          phoneNumber: normalizedPhone,
+        });
+      } catch (err) {
+        if (!(err instanceof ProfileConflictError)) throw err;
+        return NextResponse.json(
+          { success: false, message: "이미 사용 중인 정보입니다." },
+          { status: 409 },
+        );
+      }
       const res = NextResponse.json(
         {
           success: true,

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { prisma } from "@/lib/prisma";
+import { createClient } from "@/lib/supabase/server";
+import { findEmailByNickname, findProfileByEmail } from "@/lib/profiles";
 import { createApiHandler } from "@/lib/api-handler";
 import { isEmail, loginSchema } from "@/features/auth/auth.schema";
 
@@ -14,13 +14,7 @@ export const POST = createApiHandler(
     if (isEmail(loginId)) {
       email = loginId.trim().toLowerCase();
     } else {
-      const { data: profile, error } = await createAdminClient()
-        .from("profiles")
-        .select("email")
-        .eq("nickname", loginId)
-        .maybeSingle();
-      if (error) throw error;
-      email = profile?.email ?? null;
+      email = await findEmailByNickname(loginId.trim());
     }
 
     if (!email)
@@ -30,7 +24,7 @@ export const POST = createApiHandler(
       );
 
     if (process.env.E2E_TEST === "true") {
-      const user = await prisma.user.findUnique({ where: { email } });
+      const user = await findProfileByEmail(email);
       if (!user)
         return NextResponse.json(
           { success: false, message: AUTH_FAIL },
@@ -43,7 +37,7 @@ export const POST = createApiHandler(
       });
       res.cookies.set("e2e_mock_uid", user.id, { path: "/" });
       res.cookies.set("e2e_mock_email", user.email || "", { path: "/" });
-      res.cookies.set("e2e_mock_nickname", user.nickname, { path: "/" });
+      res.cookies.set("e2e_mock_nickname", user.nickname || "", { path: "/" });
       res.cookies.set("last_login_provider", "local", { path: "/" });
       return res;
     }
