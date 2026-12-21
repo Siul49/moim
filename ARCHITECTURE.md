@@ -7,7 +7,7 @@ MOIM V2는 **카카오톡 단톡방용 무로그인 특정 날짜(`YYYY-MM-DD`) 
 ```text
 moim/
 ├── prisma/
-│   └── schema.prisma                     # PostgreSQL 스키마 (User, SocialAccount, Schedule, ScheduleParticipant)
+│   └── schema.prisma                     # PostgreSQL 스키마 (Profile=public.profiles 매핑, Schedule, ScheduleParticipant)
 ├── docs/
 │   ├── README.md                         # 문서 인덱스
 │   └── v2/
@@ -46,6 +46,7 @@ moim/
     │   ├── gemini/insight.ts             # Gemini 추천·대안 일정 요약 + 사실 기반 폴백
     │   ├── ics/builder.ts                # RFC 5545 코드 포인트 안전 75옥텟 폴딩 .ics 빌더
     │   ├── og/                           # schedule-og.ts (뷰모델·메타데이터), card-template.tsx (Satori 카드·폰트 로더)
+    │   ├── profiles/                     # index.ts (public.profiles 서버 접근 단일 창구, Prisma), client.ts (브라우저는 /api/auth/me 경유)
     │   ├── schedules/store.ts            # 모임·참여자·확정 Prisma 트랜잭션 스토어
     │   ├── scheduling/                   # format.ts, availability.ts, fallback-slots.ts, confirmed-calendar.ts, date-picker.ts, grid-drag.ts
     │   └── supabase/                     # env.ts, mock-guard.ts, server.ts, mock-server.ts, client.ts

@@ -24,5 +24,5 @@
   - [x] 이전 모임 설정 복제(정기 팀플/동아리용 — `/schedule/create?from=<id>`, 회차 자동 +1, 내 모임/확정 화면 진입점)
   - [x] Gemini 해설 고도화 (1순위·차선책 비교, 전원 불가 시 최다 참석 대안·불참자 조율 근거 및 요약 폴백)
 - [ ] **인프라/정리**
-  - [ ] `prisma/schema.prisma` 레거시 `User`/`SocialAccount` 모델 정리 여부 결정
+  - [x] `prisma/schema.prisma` 레거시 `User`/`SocialAccount` 모델 정리 여부 결정 (#127에서 제거, `profiles`를 `Profile`로 매핑)
   - [x] Public 저장소 내 `docs/archive/legacy-business-plans/` 및 `docs/survey/` 개인정보 정리

@@ -10,35 +10,36 @@ datasource db {
   schemas   = ["public", "auth"]
 }
 
-model User {
-  id               String          @id @default(cuid())
-  email            String?         @unique
-  phoneNumber      String?         @unique
-  nickname         String          @unique
-  passwordHash     String?
-  isAgeOver14      Boolean?
-  termsAgreedAt    DateTime?
-  privacyAgreedAt  DateTime?
-  marketingAgreed  Boolean         @default(false)
-  eventSmsAgreed   Boolean         @default(false)
-  profileCompleted Boolean         @default(true)
-  createdAt        DateTime        @default(now())
-  updatedAt        DateTime        @updatedAt
-  socialAccounts   SocialAccount[]
+/// Supabase Auth 사용자의 프로필 (public.profiles).
+///
+/// 이 테이블은 Supabase가 만든 auth.users에 1:1로 매달려 있어서, 아래 항목은
+/// Prisma로 표현할 수 없고 supabase/migrations/*.sql에서 관리한다.
+///   - id → auth.users(id) 외래 키(on delete cascade)
+///   - 가입 시 행을 만드는 handle_new_user 트리거, updated_at 트리거
+///   - RLS 정책
+///   - nickname / phone_number / naver_id 부분 고유 인덱스(NULL·빈 값 제외)
+///   - preferred_* 시간 CHECK 제약
+/// 컬럼을 추가·변경할 때는 SQL 마이그레이션과 이 모델을 함께 고친다.
+/// 운영 DB에는 `prisma db push`를 쓰지 않는다(위 항목과 Prisma 밖 테이블이 지워질 수 있다).
+model Profile {
+  id                 String    @id @db.Uuid
+  email              String?
+  nickname           String?   @unique(map: "profiles_nickname_key")
+  avatarUrl          String?   @map("avatar_url")
+  phoneNumber        String?   @unique(map: "profiles_phone_number_key") @map("phone_number")
+  isAgeOver14        Boolean?  @map("is_age_over_14")
+  termsAgreedAt      DateTime? @map("terms_agreed_at") @db.Timestamptz(6)
+  privacyAgreedAt    DateTime? @map("privacy_agreed_at") @db.Timestamptz(6)
+  marketingAgreed    Boolean   @default(false) @map("marketing_agreed")
+  eventSmsAgreed     Boolean   @default(false) @map("event_sms_agreed")
+  naverId            String?   @unique(map: "profiles_naver_id_key") @map("naver_id")
+  preferredStartHour String    @default("09") @map("preferred_start_hour")
+  preferredEndHour   String    @default("18") @map("preferred_end_hour")
+  preferredTimezone  String    @default("Asia/Seoul") @map("preferred_timezone")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  @@schema("public")
-}
-
-model SocialAccount {
-  id             String   @id @default(cuid())
-  userId         String
-  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider       String
-  providerUserId String
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
-  @@unique([provider, providerUserId])
+  @@map("profiles")
   @@schema("public")
 }
 
