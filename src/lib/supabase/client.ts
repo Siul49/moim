@@ -10,7 +10,9 @@ export function createClient() {
 
   // E2E/테스트 더미 Supabase 주소일 때만 브라우저 모킹 클라이언트를 사용한다.
   if (typeof window !== "undefined" && url === MOCK_SUPABASE_URL) {
-    const { uid, email, nickname } = readMockCookiesFromDocument(document.cookie);
+    const { uid, email, nickname } = readMockCookiesFromDocument(
+      document.cookie,
+    );
     const resolvedNickname = nickname || "e2e_user";
     const profileResult = async () => ({
       data: uid ? { nickname: resolvedNickname } : null,
@@ -21,40 +23,76 @@ export function createClient() {
       auth: {
         getUser: async () =>
           uid && email
-            ? { data: { user: { id: uid, email, user_metadata: { nickname: resolvedNickname } } }, error: null }
+            ? {
+                data: {
+                  user: {
+                    id: uid,
+                    email,
+                    user_metadata: { nickname: resolvedNickname },
+                  },
+                },
+                error: null,
+              }
             : { data: { user: null }, error: null },
         signUp: async ({ email: nextEmail, options }: any) => ({
-          data: { user: { id: uid || `e2e_uid_${Date.now()}`, email: nextEmail, user_metadata: options?.data || {} } },
+          data: {
+            user: {
+              id: uid || `e2e_uid_${Date.now()}`,
+              email: nextEmail,
+              user_metadata: options?.data || {},
+            },
+          },
           error: null,
         }),
         signInWithPassword: async ({ email: nextEmail }: any) => ({
           data: {
-            user: { id: uid || `e2e_uid_${Date.now()}`, email: nextEmail, user_metadata: { nickname: resolvedNickname } },
+            user: {
+              id: uid || `e2e_uid_${Date.now()}`,
+              email: nextEmail,
+              user_metadata: { nickname: resolvedNickname },
+            },
             session: { access_token: "mock_jwt_token" },
           },
           error: null,
         }),
         signOut: async () => ({ error: null }),
         getSession: async () => ({
-          data: { session: uid && email ? { access_token: "mock_jwt_token" } : null },
+          data: {
+            session: uid && email ? { access_token: "mock_jwt_token" } : null,
+          },
           error: null,
         }),
         updateUser: async ({ data }: any) => ({
-          data: { user: { id: uid || "e2e_uid", email: email || "", user_metadata: data ?? {} } },
+          data: {
+            user: {
+              id: uid || "e2e_uid",
+              email: email || "",
+              user_metadata: data ?? {},
+            },
+          },
           error: null,
         }),
       },
       from: (table: string) => ({
         select: () => ({
           eq: () => ({
-            maybeSingle: table === "profiles" ? profileResult : async () => ({ data: null, error: null }),
-            single: table === "profiles" ? profileResult : async () => ({ data: null, error: null }),
+            maybeSingle:
+              table === "profiles"
+                ? profileResult
+                : async () => ({ data: null, error: null }),
+            single:
+              table === "profiles"
+                ? profileResult
+                : async () => ({ data: null, error: null }),
           }),
         }),
         update: () => ({
           eq: () => ({
             select: () => ({
-              single: async () => ({ data: uid ? { id: uid } : null, error: null }),
+              single: async () => ({
+                data: uid ? { id: uid } : null,
+                error: null,
+              }),
             }),
           }),
         }),
